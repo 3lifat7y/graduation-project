@@ -22,6 +22,7 @@ import os
 import sys
 import json
 import time
+import random
 import socket
 import getpass
 import argparse
@@ -668,13 +669,43 @@ def load_dataset_records(dataset_path: Path) -> Tuple[Dict[str, List[Dict[str, A
     return records_by_label, counts
 
 
+MIXED_LABEL_KEY = "Mixed (All Labels - Random)"
+
+
+def build_mixed_balanced_records(records_by_label: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """
+    Builds a randomly shuffled, balanced pool of records across all dataset labels
+    so minority attack classes (e.g. XSS, Brute Force, PortScan) are tested alongside
+    majority classes instead of being drowned out by Benign traffic.
+    """
+    per_label_shuffled: List[List[Dict[str, Any]]] = []
+    for rec_list in records_by_label.values():
+        if rec_list:
+            copied = list(rec_list)
+            random.shuffle(copied)
+            per_label_shuffled.append(copied)
+
+    if not per_label_shuffled:
+        return []
+
+    mixed: List[Dict[str, Any]] = []
+    max_len = max(len(lst) for lst in per_label_shuffled)
+    for i in range(max_len):
+        round_items = [lst[i] for lst in per_label_shuffled if i < len(lst)]
+        random.shuffle(round_items)
+        mixed.extend(round_items)
+    return mixed
+
+
 def select_dataset_label_interactively(sorted_label_counts: List[Tuple[str, int]]) -> Optional[str]:
     """Displays terminal menu listing available labels and prompts user selection."""
+    total_all = sum(c for _, c in sorted_label_counts)
     print("\n" + "=" * 78)
     print("           SCOUT SENDER: DYNAMIC DATASET LABELS DISCOVERED")
     print("=" * 78)
     print(f" {'#':<4} | {'Label Name':<32} | {'Available Records':<18}")
     print("-" * 78)
+    print(f" {'0':<4} | {'Mixed / All Labels [Random]':<32} | {total_all:>6} records")
     for idx, (lbl, count) in enumerate(sorted_label_counts, start=1):
         is_attack_marker = " [Attack]" if lbl.lower() not in ["benign", "safe", "normal"] else " [Baseline]"
         print(f" {idx:<4} | {lbl + is_attack_marker:<32} | {count:>6} records")
@@ -682,7 +713,7 @@ def select_dataset_label_interactively(sorted_label_counts: List[Tuple[str, int]
 
     while True:
         try:
-            choice = input(f"\nSelect label by number (1-{len(sorted_label_counts)}) or name [q to cancel]: ").strip()
+            choice = input(f"\nSelect label by number (0-{len(sorted_label_counts)}) or name [q to cancel]: ").strip()
         except (KeyboardInterrupt, EOFError):
             print("\n[CANCELLED] Selection aborted by user.")
             return None
@@ -692,13 +723,15 @@ def select_dataset_label_interactively(sorted_label_counts: List[Tuple[str, int]
         if choice.lower() in ['q', 'quit', 'exit', 'cancel']:
             print("[CANCELLED] Operation cancelled by user.")
             return None
+        if choice.lower() in ['0', 'all', 'mixed', 'random']:
+            return MIXED_LABEL_KEY
 
         try:
             num = int(choice)
             if 1 <= num <= len(sorted_label_counts):
                 return sorted_label_counts[num - 1][0]
             else:
-                print(f"Invalid selection: '{choice}'. Enter a number between 1 and {len(sorted_label_counts)}.")
+                print(f"Invalid selection: '{choice}'. Enter a number between 0 and {len(sorted_label_counts)}.")
                 continue
         except ValueError:
             pass
@@ -718,6 +751,8 @@ def select_dataset_label_interactively(sorted_label_counts: List[Tuple[str, int]
 def resolve_label_argument(label_arg: str, sorted_label_counts: List[Tuple[str, int]]) -> Optional[str]:
     """Resolves label argument to exact label name in dataset."""
     clean = str(label_arg).strip()
+    if clean.lower() in ("0", "all", "mixed", "random"):
+        return MIXED_LABEL_KEY
     try:
         num = int(clean)
         if 1 <= num <= len(sorted_label_counts):
@@ -970,7 +1005,10 @@ def run_dataset_feature_stream(
     - Computes and prints comprehensive evaluation metrics at conclusion.
     """
     endpoint = f"{target_api_url.rstrip('/')}/api/replay-feature"
-    total_available = len(records)
+    stream_records = list(records)
+    if len(stream_records) > 1 and label != MIXED_LABEL_KEY:
+        random.shuffle(stream_records)
+    total_available = len(stream_records)
     is_continuous = (continuous or count is None or count <= 0)
     count_desc = "Continuous (Ctrl+C to stop)" if is_continuous else f"{count}"
 
@@ -1000,6 +1038,9 @@ def run_dataset_feature_stream(
     failed_requests = 0
     consecutive_errors = 0
     latencies: List[float] = []
+    confidences: List[float] = []
+    per_class_stats: Dict[str, Dict[str, Any]] = {}
+    mismatch_details: Dict[Tuple[str, str], int] = {}
     start_time = time.time()
     last_check_time = time.time()
 
@@ -1016,8 +1057,10 @@ def run_dataset_feature_stream(
                     print(f"\n[STOP] Target is no longer reachable ({check_err}). Replay stopped.")
                     break
 
-            # Deterministic cycling through records (wraps around when end reached)
-            pkt = records[sent % total_available]
+            # Random cycling through shuffled records (re-shuffles on wrap-around for single-label mode)
+            if sent > 0 and (sent % total_available == 0) and total_available > 1 and label != MIXED_LABEL_KEY:
+                random.shuffle(stream_records)
+            pkt = stream_records[sent % total_available]
 
             # NEVER send ground truth label as an input feature
             features = {k: v for k, v in pkt.items() if k != "Label"}
@@ -1065,12 +1108,23 @@ def run_dataset_feature_stream(
                         truth_label = resp_data.get("ground_truth", record_label)
                         conf = float(resp_data.get("confidence", 0.0))
                         match = bool(resp_data.get("match", False))
+                        confidences.append(conf)
+
+                        cls_entry = per_class_stats.setdefault(
+                            truth_label, {"total": 0, "correct": 0, "wrong": 0, "conf_sum": 0.0}
+                        )
+                        cls_entry["total"] += 1
+                        cls_entry["conf_sum"] += conf
 
                         if match:
                             correct_predictions += 1
+                            cls_entry["correct"] += 1
                             match_str = "YES"
                         else:
                             mismatched_predictions += 1
+                            cls_entry["wrong"] += 1
+                            pair_key = (truth_label, pred_label)
+                            mismatch_details[pair_key] = mismatch_details.get(pair_key, 0) + 1
                             match_str = "NO "
 
                         print(f"[REPLAY] {seq_str:>8} | Truth={truth_label:<14} | Prediction={pred_label:<14} | Confidence={conf:>5.1f}% | Match={match_str} | Latency={dur_ms:.1f}ms")
@@ -1116,29 +1170,56 @@ def run_dataset_feature_stream(
     elapsed = max(0.001, round(time.time() - start_time, 2))
     throughput = round(sent / elapsed, 2)
     avg_lat = round(sum(latencies) / len(latencies), 1) if latencies else 0.0
-    acc_pct = round((correct_predictions / successful_inferences) * 100, 1) if successful_inferences > 0 else 0.0
-    mismatch_pct = round((mismatched_predictions / successful_inferences) * 100, 1) if successful_inferences > 0 else 0.0
+    avg_conf = round(sum(confidences) / len(confidences), 1) if confidences else 0.0
+    acc_pct = round((correct_predictions / successful_inferences) * 100, 2) if successful_inferences > 0 else 0.0
+    mismatch_pct = round((mismatched_predictions / successful_inferences) * 100, 2) if successful_inferences > 0 else 0.0
 
-    print("\n" + "=" * 78)
-    print("                  DATASET REPLAY INFERENCE SUMMARY")
-    print("=" * 78)
-    print(f"  Target Destination    : {endpoint}")
-    print(f"  Replayed Label        : {label}")
+    print("\n" + "=" * 84)
+    print("                  SCOUT: MODEL EVALUATION & REPLAY SUMMARY")
+    print("=" * 84)
+    print(f"  Target Endpoint       : {endpoint}")
+    print(f"  Test Mode / Label     : {label}")
+    print(f"  Feature Pipeline      : 77 Flow Features (Label stripped before inference)")
     if not is_continuous and count is not None:
         print(f"  Requested Records     : {count}")
-    print(f"  Total Requests Sent   : {sent}")
-    print(f"  Successful Inferences : {successful_inferences}")
-    print(f"  Correct Predictions   : {correct_predictions} ({acc_pct}%)")
-    print(f"  Prediction Mismatches : {mismatched_predictions} ({mismatch_pct}%)")
-    print(f"  Failed Requests       : {failed_requests}")
-    print(f"  Total Elapsed Time    : {elapsed}s")
-    print(f"  Measured Throughput   : {throughput} records/sec")
+    print(f"  Total Requests Sent   : {sent} (Failed: {failed_requests})")
+    print("-" * 84)
+    print(f"  Evaluated by Model    : {successful_inferences} records")
+    print(f"  Correctly Classified  : {correct_predictions} / {successful_inferences}  ({acc_pct:.2f}%)")
+    print(f"  Misclassified (Wrong) : {mismatched_predictions} / {successful_inferences}  ({mismatch_pct:.2f}%)")
+    print(f"  Average Confidence    : {avg_conf:.1f}%")
+    print("-" * 84)
+    print(f"  Total Elapsed Time    : {elapsed}s  |  Throughput: {throughput} records/sec")
     if latencies:
-        print(f"  Average Latency       : {avg_lat} ms (Min: {round(min(latencies), 1)}ms, Max: {round(max(latencies), 1)}ms)")
-    print("=" * 78)
+        print(f"  Inference Latency     : Avg {avg_lat} ms (Min: {round(min(latencies), 1)}ms, Max: {round(max(latencies), 1)}ms)")
+
+    if per_class_stats:
+        print("\n" + "-" * 84)
+        print("  PER-CLASS EVALUATION BREAKDOWN")
+        print("-" * 84)
+        print(f"  {'Class (Ground Truth)':<34} | {'Tested':>6} | {'Right':>5} | {'Wrong':>5} | {'Accuracy':>8} | {'Avg Conf':>8}")
+        print("-" * 84)
+        for cls_name in sorted(per_class_stats.keys()):
+            st = per_class_stats[cls_name]
+            c_tot = st["total"]
+            c_ok = st["correct"]
+            c_bad = st["wrong"]
+            c_acc = (c_ok / c_tot * 100.0) if c_tot > 0 else 0.0
+            c_conf = (st["conf_sum"] / c_tot) if c_tot > 0 else 0.0
+            print(f"  {cls_name:<34} | {c_tot:>6} | {c_ok:>5} | {c_bad:>5} | {c_acc:>7.1f}% | {c_conf:>7.1f}%")
+        print("-" * 84)
+        print(f"  {'TOTAL':<34} | {successful_inferences:>6} | {correct_predictions:>5} | {mismatched_predictions:>5} | {acc_pct:>7.2f}% | {avg_conf:>7.1f}%")
+
+    if mismatch_details:
+        print("\n" + "-" * 84)
+        print("  MISCLASSIFICATION DETAILS (Confusion Breakdown)")
+        print("-" * 84)
+        for (truth_c, pred_c), m_cnt in sorted(mismatch_details.items(), key=lambda x: -x[1]):
+            print(f"  - Truth: {truth_c:<28} --> Predicted: {pred_c:<28} ({m_cnt}x)")
+
+    print("=" * 84)
     if successful_inferences > 0:
-        print(f"✅ Successfully evaluated {successful_inferences} '{label}' records against AI model.")
-        print(f"   Model Accuracy on Session: {acc_pct}%\n")
+        print(f"✅ Evaluation complete: {correct_predictions} right, {mismatched_predictions} wrong out of {successful_inferences} records ({acc_pct:.2f}% accuracy).\n")
     else:
         print("⚠️ No inference results were successfully obtained from the Monitoring API.")
         print(f"   Confirm that api.py is running on {target_api_url}.\n")
@@ -1322,7 +1403,10 @@ def main():
         if not selected_label:
             sys.exit(0)
 
-    label_records = records_by_label.get(selected_label, [])
+    if selected_label == MIXED_LABEL_KEY:
+        label_records = build_mixed_balanced_records(records_by_label)
+    else:
+        label_records = records_by_label.get(selected_label, [])
     if not label_records:
         print(f"\n❌ Zero records found for label '{selected_label}' in '{dataset_file.name}'.\n")
         sys.exit(1)
