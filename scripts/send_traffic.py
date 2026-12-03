@@ -23,6 +23,7 @@ import sys
 import json
 import time
 import socket
+import getpass
 import argparse
 import ipaddress
 import urllib.request
@@ -54,7 +55,7 @@ TEST_SET_PATH = str(DEFAULT_CSV_DATASET if DEFAULT_CSV_DATASET.exists() else DEF
 
 # ==================== USER CONFIGURATION ====================
 
-TARGET_HOST = "192.168.1.12"
+TARGET_HOST = "127.0.0.1"
 TARGET_PORT = 8080                          # Traffic sink port (for backward compatibility)
 API_PORT = 5000                             # Monitoring API port
 
@@ -348,6 +349,25 @@ def parse_args():
         action="store_true",
         help="Bypass interactive user confirmation prompt."
     )
+    parser.add_argument(
+        "--username", "--identifier",
+        dest="username",
+        type=str,
+        default=None,
+        help="SCOUT account email, phone, or username for API authentication."
+    )
+    parser.add_argument(
+        "--password",
+        type=str,
+        default=None,
+        help="SCOUT account password (prompted securely if omitted)."
+    )
+    parser.add_argument(
+        "--token",
+        type=str,
+        default=None,
+        help="Pre-obtained Bearer authentication token for /api/replay-feature."
+    )
 
     # Backward-compatibility flags (for legacy wire traffic tests):
     parser.add_argument(
@@ -541,6 +561,9 @@ def resolve_effective_config(args) -> Dict[str, Any]:
         "label": label,
         "dataset_path": dataset_arg,
         "auto_confirm": auto_confirm,
+        "username": _safe_get(args, "username", str, default=None),
+        "password": _safe_get(args, "password", str, default=None),
+        "token": _safe_get(args, "token", str, default=None),
         "check_only": bool(_safe_get(args, "check_only", bool, default=False)),
         "list_labels": bool(_safe_get(args, "list_labels", bool, default=False) or _safe_get(args, "list", bool, default=False))
     }
@@ -847,6 +870,83 @@ def confirm_attack_transmission(label: str, target_url: str, record_count: int) 
 # DATASET FEATURE STREAMING (MODEL INFERENCE API)
 # ==============================================================================
 
+def authenticate_with_api(
+    target_api_url: str,
+    identifier: Optional[str] = None,
+    password: Optional[str] = None,
+    timeout: float = 5.0
+) -> Optional[str]:
+    """
+    Authenticates against /api/auth/login to obtain a session Bearer token
+    for protected endpoints such as /api/replay-feature.
+    """
+    login_url = f"{target_api_url.rstrip('/')}/api/auth/login"
+    interactive = not (identifier and password)
+
+    while True:
+        current_id = identifier.strip() if identifier else ""
+        if not current_id:
+            print("\n" + "-" * 78)
+            print("  SCOUT API AUTHENTICATION REQUIRED (/api/replay-feature)")
+            print("  Enter your SCOUT account credentials (or 'q' to cancel):")
+            print("-" * 78)
+            current_id = input("  Email / Phone / Username: ").strip()
+            if not current_id or current_id.lower() in ("q", "quit", "exit"):
+                print("Authentication cancelled.")
+                return None
+
+        current_pw = password if password is not None else getpass.getpass("  Password: ")
+        if not current_pw:
+            print("❌ Password cannot be empty.")
+            if not interactive:
+                return None
+            identifier = None
+            password = None
+            continue
+
+        payload = json.dumps({"identifier": current_id, "password": current_pw}).encode("utf-8")
+        req = urllib.request.Request(
+            login_url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "SCOUT-DatasetReplayStreamer/3.0"
+            },
+            method="POST"
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=max(timeout, 5.0)) as resp:
+                resp_data = json.loads(resp.read().decode("utf-8"))
+                token = resp_data.get("token")
+                if token:
+                    user_info = resp_data.get("user") or {}
+                    display_user = user_info.get("username") or user_info.get("email") or current_id
+                    role = user_info.get("role", "User")
+                    print(f"[AUTH] Authenticated successfully as '{display_user}' (Role: {role}).")
+                    return str(token)
+                print("❌ Login response did not contain a session token.")
+        except urllib.error.HTTPError as he:
+            err_msg = f"HTTP {he.code}"
+            try:
+                raw_err = he.read().decode("utf-8", errors="replace")
+                err_json = json.loads(raw_err)
+                err_msg = err_json.get("message") or err_json.get("error") or err_msg
+            except Exception:
+                pass
+            print(f"❌ Authentication failed: {err_msg}")
+        except Exception as ex:
+            print(f"❌ Connection error during authentication: {ex}")
+            return None
+
+        if not interactive:
+            return None
+
+        # Reset credentials for next interactive attempt
+        identifier = None
+        password = None
+
+
 def run_dataset_feature_stream(
     records: List[Dict[str, Any]],
     label: str,
@@ -855,7 +955,8 @@ def run_dataset_feature_stream(
     count: Optional[int] = 20,
     continuous: bool = False,
     timeout: float = 3.0,
-    check_interval: float = 5.0
+    check_interval: float = 5.0,
+    auth_token: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Streams pre-extracted flow feature JSON records directly to /api/replay-feature
@@ -928,13 +1029,16 @@ def run_dataset_feature_stream(
             frame_start = time.time()
 
             req_bytes = json.dumps(payload).encode('utf-8')
+            req_headers = {
+                "Content-Type": "application/json",
+                "User-Agent": "SCOUT-DatasetReplayStreamer/3.0"
+            }
+            if auth_token:
+                req_headers["Authorization"] = f"Bearer {auth_token}"
             req = urllib.request.Request(
                 endpoint,
                 data=req_bytes,
-                headers={
-                    "Content-Type": "application/json",
-                    "User-Agent": "SCOUT-DatasetReplayStreamer/3.0"
-                },
+                headers=req_headers,
                 method="POST"
             )
 
@@ -1257,7 +1361,19 @@ def main():
 
     print("[OK] Target Replay API is reachable.")
 
-    # 9. Execute Replay Stream
+    # 10. Authenticate to obtain Bearer token for /api/replay-feature
+    auth_token = cfg.get("token")
+    if not auth_token:
+        auth_token = authenticate_with_api(
+            target_api_url=target_api_url,
+            identifier=cfg.get("username"),
+            password=cfg.get("password"),
+            timeout=cfg["timeout"]
+        )
+        if not auth_token:
+            sys.exit(1)
+
+    # 11. Execute Replay Stream
     run_dataset_feature_stream(
         records=label_records,
         label=selected_label,
@@ -1266,7 +1382,8 @@ def main():
         count=cfg["count"],
         continuous=cfg["continuous"],
         timeout=cfg["timeout"],
-        check_interval=cfg["check_interval"]
+        check_interval=cfg["check_interval"],
+        auth_token=auth_token
     )
 
 
