@@ -8,6 +8,172 @@
 
 document.addEventListener("DOMContentLoaded", () => {
   // ============================================================================
+  // 0. Centralized Modal & Overlay Scroll Lock Manager
+  // ============================================================================
+  const ModalScrollLock = (() => {
+    const activeLocks = new Set();
+    let savedScrollY = 0;
+    let lastTouchY = 0;
+
+    function isElementVisible(el) {
+      if (!el || !el.isConnected) return false;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden") return false;
+      if (el.classList.contains("nd-modal-backdrop") && !el.classList.contains("open")) return false;
+      return true;
+    }
+
+    function hasVisibleOverlay() {
+      if (document.body.classList.contains("mobile-sidebar-open")) return true;
+      const dialogs = document.querySelectorAll('[role="dialog"], .ps-modal-backdrop, .nd-modal-backdrop, .attack-details-modal, .auth-modal');
+      for (const el of dialogs) {
+        if (isElementVisible(el)) return true;
+      }
+      return false;
+    }
+
+    function applyLock() {
+      document.documentElement.classList.add("modal-scroll-locked");
+      document.body.classList.add("modal-scroll-locked");
+      document.body.style.overflow = "";
+    }
+
+    function releaseLock() {
+      document.documentElement.classList.remove("modal-scroll-locked");
+      document.body.classList.remove("modal-scroll-locked");
+      document.body.style.overflow = "";
+      if (typeof savedScrollY === "number" && Math.abs(window.scrollY - savedScrollY) > 2) {
+        window.scrollTo({ top: savedScrollY, behavior: "instant" });
+      }
+    }
+
+    function lock(key = "modal") {
+      if (activeLocks.size === 0 && !document.documentElement.classList.contains("modal-scroll-locked")) {
+        savedScrollY = window.scrollY || window.pageYOffset || 0;
+      }
+      activeLocks.add(key);
+      applyLock();
+    }
+
+    function unlock(key = "modal") {
+      activeLocks.delete(key);
+      if (activeLocks.size === 0 && !hasVisibleOverlay()) {
+        releaseLock();
+      }
+    }
+
+    function unlockAll() {
+      activeLocks.clear();
+      releaseLock();
+    }
+
+    function sync() {
+      if (hasVisibleOverlay()) {
+        if (!document.documentElement.classList.contains("modal-scroll-locked")) {
+          savedScrollY = window.scrollY || window.pageYOffset || 0;
+        }
+        applyLock();
+      } else {
+        activeLocks.clear();
+        releaseLock();
+      }
+    }
+
+    // Observe modal/drawer visibility changes so stacked or newly added overlays never leak background scroll
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      let syncScheduled = false;
+      const overlayObserver = new MutationObserver((mutations) => {
+        let relevant = false;
+        for (const m of mutations) {
+          const t = m.target;
+          if (!t || !t.matches) continue;
+          if (t === document.body || t.matches('[role="dialog"], .ps-modal-backdrop, .nd-modal-backdrop, .attack-details-modal, .auth-modal')) {
+            relevant = true;
+            break;
+          }
+        }
+        if (relevant && !syncScheduled) {
+          syncScheduled = true;
+          queueMicrotask(() => {
+            syncScheduled = false;
+            sync();
+          });
+        }
+      });
+      overlayObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["style", "class"],
+        subtree: true
+      });
+    }
+
+    function isLocked() {
+      return activeLocks.size > 0 || document.documentElement.classList.contains("modal-scroll-locked");
+    }
+
+    function findScrollableAncestor(target, boundary) {
+      let cur = target;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const st = window.getComputedStyle(cur);
+        const oy = st.overflowY;
+        if ((oy === "auto" || oy === "scroll") && cur.scrollHeight > cur.clientHeight + 1) {
+          return cur;
+        }
+        if (cur === boundary) break;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function handleDirectionalScrollBlock(e, deltaY) {
+      if (!isLocked()) return;
+      const target = e.target;
+      const boundary = target && target.closest
+        ? target.closest('[role="dialog"], .nd-device-modal, .ps-modal-dialog, .modal-dialog, .auth-modal-card, .auth-modal-dialog, .app-sidebar')
+        : null;
+      if (!boundary) {
+        e.preventDefault();
+        return;
+      }
+      const scrollable = findScrollableAncestor(target, boundary);
+      if (!scrollable) {
+        e.preventDefault();
+        return;
+      }
+      const atTop = scrollable.scrollTop <= 0;
+      const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1;
+      if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+        e.preventDefault();
+      }
+    }
+
+    window.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.deltaY !== 0) {
+        handleDirectionalScrollBlock(e, e.deltaY);
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length > 0) {
+        lastTouchY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!isLocked() || !e.touches || e.touches.length === 0) return;
+      const currentY = e.touches[0].clientY;
+      const deltaY = lastTouchY - currentY;
+      lastTouchY = currentY;
+      if (deltaY !== 0) {
+        handleDirectionalScrollBlock(e, deltaY);
+      }
+    }, { passive: false });
+
+    return { lock, unlock, unlockAll, sync, isLocked };
+  })();
+  window.ModalScrollLock = ModalScrollLock;
+
+  // ============================================================================
   // 1. API Configuration & Constants
   // ============================================================================
   const API_BASE_URL = "/api";
@@ -2270,6 +2436,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const heroSection = document.getElementById("overview");
   const monitorSection = document.getElementById("check-connection");
   const portScannerSection = document.getElementById("port-scanner");
+  const networkDiscoverySection = document.getElementById("network-discovery");
   const subPlansSection = document.getElementById("subscription-plans");
   const adminConsoleSection = document.getElementById("admin-console");
   const userDashboardSection = document.getElementById("user-dashboard");
@@ -2332,7 +2499,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.classList.remove("mobile-sidebar-open");
     if (navbarSidebarToggleBtn) navbarSidebarToggleBtn.setAttribute("aria-expanded", "false");
     if (mobileMenuBtn) mobileMenuBtn.setAttribute("aria-expanded", "false");
-    document.body.style.overflow = "";
+    ModalScrollLock.sync();
   }
 
   // Only close off-canvas drawer on small screens; keep desktop sidebar open across section clicks
@@ -2349,9 +2516,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (navbarSidebarToggleBtn) navbarSidebarToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
       if (mobileMenuBtn) mobileMenuBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
       if (isOpen) {
-        document.body.style.overflow = "hidden";
+        ModalScrollLock.lock("modal");
       } else {
-        document.body.style.overflow = "";
+        ModalScrollLock.sync();
       }
     } else {
       const isCollapsed = document.body.classList.toggle("sidebar-collapsed");
@@ -2655,7 +2822,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!authModal) return;
     authModal.style.display = "none";
     authModal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
+    ModalScrollLock.sync();
     if (signInAlert) signInAlert.style.display = "none";
     if (registerAlert) registerAlert.style.display = "none";
   }
@@ -2700,6 +2867,7 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (document.body.classList.contains("dashboard-view")) currentView = "dashboard";
       else if (document.body.classList.contains("dedicated-mode-monitoring")) currentView = "monitoring";
       else if (document.body.classList.contains("dedicated-mode-port-scanner")) currentView = "port-scanner";
+      else if (document.body.classList.contains("dedicated-mode-network-discovery")) currentView = "network-discovery";
       else if (document.body.classList.contains("network-discovery-page") || window.location.pathname.startsWith("/network-discovery")) currentView = "network-discovery";
       else if (document.body.classList.contains("plans-view")) currentView = "plans";
       else if (document.body.classList.contains("home-view")) currentView = "landing";
@@ -2731,6 +2899,7 @@ document.addEventListener("DOMContentLoaded", () => {
       currentView === "network-discovery" ||
       document.body.classList.contains("dedicated-mode-monitoring") ||
       document.body.classList.contains("dedicated-mode-port-scanner") ||
+      document.body.classList.contains("dedicated-mode-network-discovery") ||
       document.body.classList.contains("network-discovery-page") ||
       window.location.pathname.startsWith("/network-discovery")
     );
@@ -3374,57 +3543,8 @@ document.addEventListener("DOMContentLoaded", () => {
       targetView = "suspended";
     }
 
-    if (targetView === "network-discovery") {
-      if (!currentUser) {
-        openAuthModal("signin", "Authentication required to access Network Discovery.");
-        return;
-      }
-      if (!currentUser.is_active) {
-        switchView("suspended");
-        return;
-      }
-      if (currentUser.role !== "Admin") {
-        const hasActiveSub = currentUserSubscription && currentUserSubscription.status === "active";
-        if (!hasActiveSub) {
-          switchView("plans");
-          const subStatus = currentUserSubscription ? currentUserSubscription.status : "none";
-          const alertMsg = subStatus === "expired"
-            ? "Your subscription has expired. Renew or select a plan to restore access."
-            : (subStatus === "pending"
-                ? "Your subscription request is awaiting administrator approval."
-                : "You don't have an active subscription. Choose a plan to unlock SCOUT operational features.");
-          window.setTimeout(() => {
-            const alertBox = document.getElementById("subAlertBox");
-            if (alertBox) {
-              alertBox.className = "sub-alert-box warning";
-              alertBox.innerHTML = '<i class="fas fa-triangle-exclamation"></i> ' + alertMsg;
-              alertBox.style.display = "flex";
-            }
-          }, 120);
-          return;
-        }
-        const f = (currentUserSubscription && (currentUserSubscription.features || (currentUserSubscription.plan && currentUserSubscription.plan.features))) || {};
-        if (!f.can_network_discovery) {
-          switchView("plans");
-          const pName = (currentUserSubscription.plan && currentUserSubscription.plan.name) || currentUserSubscription.plan_name || "Active";
-          window.setTimeout(() => {
-            const alertBox = document.getElementById("subAlertBox");
-            if (alertBox) {
-              alertBox.className = "sub-alert-box warning";
-              alertBox.innerHTML = `<i class="fas fa-triangle-exclamation"></i> Your current subscription plan ('${pName}') does not include the Network Discovery capability. Please upgrade your plan.`;
-              alertBox.style.display = "flex";
-            }
-          }, 120);
-          return;
-        }
-      }
-      autoCloseSidebarAfterNav();
-      window.location.href = "/network-discovery";
-      return;
-    }
-
     // Intercept operational tools, dashboard, profile for anonymous visitors
-    if ((targetView === "monitoring" || targetView === "port-scanner" || targetView === "dashboard" || targetView === "profile") && !currentUser) {
+    if ((targetView === "monitoring" || targetView === "port-scanner" || targetView === "network-discovery" || targetView === "dashboard" || targetView === "profile") && !currentUser) {
       openAuthModal("signin", "Authentication required to access SCOUT operational tools and account features.");
       if (updateHistory) {
         history.replaceState({ view: "landing" }, "", window.location.pathname);
@@ -3433,7 +3553,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Intercept operational tools and dashboard for authenticated users without active subscription
-    if ((targetView === "monitoring" || targetView === "port-scanner" || targetView === "dashboard") && currentUser && currentUser.role !== "Admin") {
+    if ((targetView === "monitoring" || targetView === "port-scanner" || targetView === "network-discovery" || targetView === "dashboard") && currentUser && currentUser.role !== "Admin") {
       const hasActiveSub = currentUserSubscription && currentUserSubscription.status === "active";
       if (!hasActiveSub) {
         targetView = "plans";
@@ -3475,6 +3595,17 @@ document.addEventListener("DOMContentLoaded", () => {
               alertBox.style.display = "flex";
             }
           }, 120);
+        } else if (targetView === "network-discovery" && !f.can_network_discovery) {
+          targetView = "plans";
+          const pName = (currentUserSubscription.plan && currentUserSubscription.plan.name) || currentUserSubscription.plan_name || "Active";
+          window.setTimeout(() => {
+            const alertBox = document.getElementById("subAlertBox");
+            if (alertBox) {
+              alertBox.className = "sub-alert-box warning";
+              alertBox.innerHTML = `<i class="fas fa-triangle-exclamation"></i> Your current subscription plan ('${pName}') does not include the Network Discovery capability. Please upgrade your plan.`;
+              alertBox.style.display = "flex";
+            }
+          }, 120);
         }
       }
     }
@@ -3489,7 +3620,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof window.PortScannerUI !== "undefined" && window.PortScannerUI && typeof window.PortScannerUI.closePortDetailsModal === "function") {
       try { window.PortScannerUI.closePortDetailsModal(); } catch (_) {}
     }
-    document.body.style.overflow = "";
+    ModalScrollLock.sync();
 
     // Update navbar actions and dynamic buttons for the target view context
     updateNavbarContext(targetView);
@@ -3519,7 +3650,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (targetView === "dashboard") {
       document.title = "SCOUT — Operator Dashboard & Mission Control";
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "plans-view", "admin-view", "anonymous-landing");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "plans-view", "admin-view", "anonymous-landing");
       document.body.classList.add("dashboard-view");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
@@ -3528,6 +3659,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (ndLandingSection) ndLandingSection.style.display = "none";
@@ -3552,7 +3684,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (targetView === "monitoring") {
       document.title = "SCOUT — Live Network Monitoring & Intrusion Detection";
       document.body.classList.add("dedicated-mode-monitoring");
-      document.body.classList.remove("dedicated-mode-port-scanner", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing");
+      document.body.classList.remove("dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
       if (dedicatedToolTitle) dedicatedToolTitle.textContent = "Live Network Monitoring & Intrusion Detection";
@@ -3560,6 +3692,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "block";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (userDashboardSection) userDashboardSection.style.display = "none";
@@ -3585,7 +3718,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (targetView === "port-scanner") {
       document.title = "SCOUT — Port Scanning & Service Analysis";
       document.body.classList.add("dedicated-mode-port-scanner");
-      document.body.classList.remove("dedicated-mode-monitoring", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-network-discovery", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "profile-view", "suspended-view");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
       if (dedicatedToolTitle) dedicatedToolTitle.textContent = "Port Scanning & Service Analysis";
@@ -3593,6 +3726,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "block";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (userDashboardSection) userDashboardSection.style.display = "none";
@@ -3621,9 +3755,51 @@ document.addEventListener("DOMContentLoaded", () => {
       if (updateHistory) {
         history.pushState({ view: "port-scanner" }, "", "?view=port-scanner");
       }
+    } else if (targetView === "network-discovery") {
+      document.title = "SCOUT — Local Network Discovery & Asset Inventory";
+      document.body.classList.add("dedicated-mode-network-discovery");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "profile-view", "suspended-view");
+
+      if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
+      if (dedicatedToolTitle) {
+        dedicatedToolTitle.textContent = (window.SCOUT_I18N && window.SCOUT_I18N.t)
+          ? window.SCOUT_I18N.t("nd.breadcrumbTitle")
+          : "Network Discovery & Asset Inventory";
+      }
+
+      if (heroSection) heroSection.style.display = "none";
+      if (monitorSection) monitorSection.style.display = "none";
+      if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "block";
+      if (subPlansSection) subPlansSection.style.display = "none";
+      if (adminConsoleSection) adminConsoleSection.style.display = "none";
+      if (userDashboardSection) userDashboardSection.style.display = "none";
+      if (userProfileSection) userProfileSection.style.display = "none";
+      if (accountSuspendedSection) accountSuspendedSection.style.display = "none";
+      if (ndLandingSection) ndLandingSection.style.display = "none";
+      if (threatSection) threatSection.style.display = "none";
+      if (preventionSection) preventionSection.style.display = "none";
+      if (teamSection) teamSection.style.display = "none";
+      if (publicPricingSection) publicPricingSection.style.display = "none";
+      if (mindMapSection) mindMapSection.style.display = "none";
+      if (footerEl) footerEl.style.display = "none";
+
+      setSidebarActive("network-discovery");
+      setTopNavActive("network-discovery");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      if (typeof window.NetworkDiscoveryUI !== "undefined" && window.NetworkDiscoveryUI) {
+        if (window.NetworkDiscoveryUI.init) window.NetworkDiscoveryUI.init();
+        if (window.NetworkDiscoveryUI.loadNetworkInfo) window.NetworkDiscoveryUI.loadNetworkInfo();
+        if (window.NetworkDiscoveryUI.fetchScanStatus) window.NetworkDiscoveryUI.fetchScanStatus();
+      }
+
+      if (updateHistory) {
+        history.pushState({ view: "network-discovery" }, "", "?view=network-discovery");
+      }
     } else if (targetView === "plans") {
       document.title = "SCOUT — Subscription Plans & Access Tiers";
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "admin-view", "dashboard-view", "anonymous-landing");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "admin-view", "dashboard-view", "anonymous-landing");
       document.body.classList.add("plans-view");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
@@ -3632,6 +3808,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (ndLandingSection) ndLandingSection.style.display = "none";
       if (threatSection) threatSection.style.display = "none";
       if (preventionSection) preventionSection.style.display = "none";
@@ -3660,7 +3837,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "plans-view", "dashboard-view", "anonymous-landing");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "plans-view", "dashboard-view", "anonymous-landing");
       document.body.classList.add("admin-view");
 
       // Hide dedicated tool bar so it does not render a redundant top breadcrumb above admin console
@@ -3669,6 +3846,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (ndLandingSection) ndLandingSection.style.display = "none";
       if (threatSection) threatSection.style.display = "none";
       if (preventionSection) preventionSection.style.display = "none";
@@ -3763,7 +3941,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       document.title = "SCOUT — Profile & Security";
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "suspended-view");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "suspended-view");
       document.body.classList.add("profile-view");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "flex";
@@ -3772,6 +3950,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (userDashboardSection) userDashboardSection.style.display = "none";
@@ -3795,13 +3974,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } else if (targetView === "suspended") {
       document.title = "SCOUT — Account Restricted";
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "profile-view");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "home-view", "plans-view", "admin-view", "dashboard-view", "anonymous-landing", "profile-view");
       document.body.classList.add("suspended-view");
 
       if (dedicatedToolBar) dedicatedToolBar.style.display = "none";
       if (heroSection) heroSection.style.display = "none";
       if (monitorSection) monitorSection.style.display = "none";
       if (portScannerSection) portScannerSection.style.display = "none";
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none";
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (userDashboardSection) userDashboardSection.style.display = "none";
@@ -3824,7 +4004,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       document.title = "SCOUT — Autonomous Cyber Threat Defense & Telemetry";
       // Home Page Mode: Live Monitoring, Port Scanner, Plans & Admin Console are NEVER displayed on Home!
-      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "plans-view", "admin-view", "dashboard-view");
+      document.body.classList.remove("dedicated-mode-monitoring", "dedicated-mode-port-scanner", "dedicated-mode-network-discovery", "plans-view", "admin-view", "dashboard-view");
       document.body.classList.add("home-view");
 
       if (!currentUser) {
@@ -3838,6 +4018,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heroSection) heroSection.style.display = "block";
       if (monitorSection) monitorSection.style.display = "none"; // NEVER on Home
       if (portScannerSection) portScannerSection.style.display = "none"; // NEVER on Home
+      if (networkDiscoverySection) networkDiscoverySection.style.display = "none"; // NEVER on Home
       if (subPlansSection) subPlansSection.style.display = "none";
       if (adminConsoleSection) adminConsoleSection.style.display = "none";
       if (userDashboardSection) userDashboardSection.style.display = "none";
@@ -3953,6 +4134,11 @@ document.addEventListener("DOMContentLoaded", () => {
           switchView("port-scanner");
           return;
         }
+        if (navTarget === "network-discovery") {
+          e.preventDefault();
+          switchView("network-discovery");
+          return;
+        }
         if (navTarget === "plans") {
           e.preventDefault();
           switchView("plans");
@@ -3966,6 +4152,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const isInDedicatedView = document.body.classList.contains("dedicated-mode-monitoring") ||
           document.body.classList.contains("dedicated-mode-port-scanner") ||
+          document.body.classList.contains("dedicated-mode-network-discovery") ||
           document.body.classList.contains("plans-view") ||
           document.body.classList.contains("admin-view") ||
           document.body.classList.contains("dashboard-view");
@@ -4002,6 +4189,10 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         switchView("port-scanner");
         autoCloseSidebarAfterNav();
+      } else if (navTarget === "network-discovery") {
+        e.preventDefault();
+        switchView("network-discovery");
+        autoCloseSidebarAfterNav();
       } else if (navTarget === "plans") {
         e.preventDefault();
         switchView("plans");
@@ -4023,7 +4214,7 @@ document.addEventListener("DOMContentLoaded", () => {
         switchView("landing");
         autoCloseSidebarAfterNav();
       } else if (navTarget === "home") {
-        if (document.body.classList.contains("dedicated-mode-monitoring") || document.body.classList.contains("dedicated-mode-port-scanner") || document.body.classList.contains("plans-view") || document.body.classList.contains("admin-view")) {
+        if (document.body.classList.contains("dedicated-mode-monitoring") || document.body.classList.contains("dedicated-mode-port-scanner") || document.body.classList.contains("dedicated-mode-network-discovery") || document.body.classList.contains("plans-view") || document.body.classList.contains("admin-view")) {
           e.preventDefault();
           switchView("landing");
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4890,13 +5081,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       detailsModal.style.display = "flex";
-      document.body.style.overflow = "hidden";
+      ModalScrollLock.lock("modal");
     }
 
     function closePortDetailsModal() {
       if (detailsModal) {
         detailsModal.style.display = "none";
-        document.body.style.overflow = "";
+        ModalScrollLock.sync();
       }
       selectedPortDetail = null;
     }
@@ -5982,6 +6173,11 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       // ignore storage quota issues
     }
+    if (document.getElementById("port-scanner") && typeof switchView === "function") {
+      if (e) e.preventDefault();
+      if (typeof closeDeviceModal === "function") closeDeviceModal();
+      switchView("port-scanner");
+    }
     return true;
   }
 
@@ -6243,10 +6439,25 @@ document.addEventListener("DOMContentLoaded", () => {
       if (elements.ndProgressBar) elements.ndProgressBar.style.width = pct + '%';
       if (elements.ndProgressPct) elements.ndProgressPct.textContent = pct + '%';
       if (elements.ndProgressStatus) {
-        elements.ndProgressStatus.textContent =
-          data.status === 'scanning'
-            ? `Probing hosts (${data.scanned_hosts || 0}/${data.total_hosts || 0} checked) — ${data.devices_count || 0} responsive hosts discovered`
-            : data.message || 'Discovery complete.';
+        elements.ndProgressStatus.removeAttribute('data-i18n');
+        const isAr = Boolean(window.SCOUT_I18N && window.SCOUT_I18N.isRTL());
+        if (data.status === 'scanning') {
+          elements.ndProgressStatus.textContent = isAr
+            ? `جاري فحص المضيفين (${data.scanned_hosts || 0}/${data.total_hosts || 0}) — تم اكتشاف ${data.devices_count || 0} مضيف مستجيب`
+            : `Probing hosts (${data.scanned_hosts || 0}/${data.total_hosts || 0} checked) — ${data.devices_count || 0} responsive hosts discovered`;
+        } else if (data.status === 'stopped') {
+          elements.ndProgressStatus.textContent = isAr
+            ? `تم إيقاف الفحص — تم اكتشاف ${data.devices_count || state.devices.length} جهاز.`
+            : (data.message || 'Discovery stopped.');
+        } else if (data.status === 'error') {
+          elements.ndProgressStatus.textContent = isAr
+            ? (data.message || 'حدث خطأ أثناء الفحص.')
+            : (data.message || 'Discovery error.');
+        } else {
+          elements.ndProgressStatus.textContent = isAr
+            ? `اكتمل الاكتشاف — تم العثور على ${data.devices_count || state.devices.length} جهاز.`
+            : (data.message || 'Discovery complete.');
+        }
       }
 
       // Update Category Counts
@@ -6864,14 +7075,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // Open Modal
     if (elements.ndDeviceModalBackdrop) elements.ndDeviceModalBackdrop.classList.add('open');
     if (elements.ndDeviceModal) elements.ndDeviceModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    ModalScrollLock.lock("modal");
   }
 
   function closeDeviceModal() {
     if (elements.ndDeviceModal) elements.ndDeviceModal.classList.remove('open');
     setTimeout(() => {
       if (elements.ndDeviceModalBackdrop) elements.ndDeviceModalBackdrop.classList.remove('open');
-      document.body.style.overflow = '';
+      ModalScrollLock.sync();
       state.selectedDevice = null;
     }, 180);
   }
@@ -9039,12 +9250,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       adminConfirmActionModal.style.display = "flex";
-      document.body.style.overflow = "hidden";
+      ModalScrollLock.lock("modal");
 
       currentConfirmResolver = (confirmed) => {
         const enteredReason = reasonInput ? reasonInput.value.trim() : "";
         adminConfirmActionModal.style.display = "none";
-        document.body.style.overflow = "";
+        ModalScrollLock.sync();
         resolve({ confirmed, reason: enteredReason });
       };
     });
@@ -9396,7 +9607,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (pEditBtn) {
           pEditBtn.onclick = () => {
             adminPlanDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
             openEditPlanModal(p);
           };
         }
@@ -9414,7 +9625,7 @@ document.addEventListener("DOMContentLoaded", () => {
           pDeleteBtn.onclick = async () => {
             await deletePlan(p.id, p.name, 0);
             adminPlanDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
           };
         }
       }
@@ -9430,13 +9641,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (adminPlanDetailsModalCloseBtn) {
     adminPlanDetailsModalCloseBtn.addEventListener("click", () => {
       if (adminPlanDetailsModal) adminPlanDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminPlanDetailsModalBackdrop) {
     adminPlanDetailsModalBackdrop.addEventListener("click", () => {
       if (adminPlanDetailsModal) adminPlanDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -9505,7 +9716,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (chip) {
           chip.onclick = () => {
             adminSubDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
             openAdminUserDetails(s.user_id);
           };
         }
@@ -9630,7 +9841,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (extBtn) {
           extBtn.onclick = () => {
             adminSubDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
             openAdminExtendModal({ id: s.id, user: opName, plan: planName, endDate: s.end_date, status: s.status });
           };
         }
@@ -9638,7 +9849,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (datesBtn) {
           datesBtn.onclick = () => {
             adminSubDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
             openAdminDateModal(s.id, s.start_date, s.end_date);
           };
         }
@@ -9653,7 +9864,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (renewBtn) {
           renewBtn.onclick = () => {
             adminSubDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
             openAdminRenewModal({ id: s.id, user: opName, plan: planName });
           };
         }
@@ -9662,7 +9873,7 @@ document.addEventListener("DOMContentLoaded", () => {
           delBtn.onclick = async () => {
             await deleteSubscription(s.id, opName, planName, s.status !== "active", delBtn);
             adminSubDetailsModal.style.display = "none";
-            document.body.style.overflow = "";
+            ModalScrollLock.sync();
           };
         }
       }
@@ -9697,13 +9908,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (adminSubDetailsModalCloseBtn) {
     adminSubDetailsModalCloseBtn.addEventListener("click", () => {
       if (adminSubDetailsModal) adminSubDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminSubDetailsModalBackdrop) {
     adminSubDetailsModalBackdrop.addEventListener("click", () => {
       if (adminSubDetailsModal) adminSubDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -10834,7 +11045,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (dRes.ok && dData.status === "success") {
                   if (typeof showToast === "function") showToast(dData.message, "success");
                   if (adminUserDetailsModal) adminUserDetailsModal.style.display = "none";
-                  document.body.style.overflow = "";
+                  ModalScrollLock.sync();
                   if (typeof loadAdminUsers === "function") loadAdminUsers();
                   if (typeof loadAdminMetrics === "function") loadAdminMetrics();
                 } else {
@@ -10885,13 +11096,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (adminUserDetailsModalCloseBtn) {
     adminUserDetailsModalCloseBtn.addEventListener("click", () => {
       if (adminUserDetailsModal) adminUserDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminUserDetailsModalBackdrop) {
     adminUserDetailsModalBackdrop.addEventListener("click", () => {
       if (adminUserDetailsModal) adminUserDetailsModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -10926,14 +11137,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (adminCreatePassword) adminCreatePassword.value = "";
     if (adminCreateConfirmPassword) adminCreateConfirmPassword.value = "";
     adminCreateUserModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
     if (adminCreateFullName) adminCreateFullName.focus();
   }
 
   function closeCreateUserModal() {
     if (!adminCreateUserModal) return;
     adminCreateUserModal.style.display = "none";
-    document.body.style.overflow = "";
+    ModalScrollLock.sync();
   }
 
   if (adminCreateUserBtn) adminCreateUserBtn.addEventListener("click", () => switchView("admin-users-create"));
@@ -11295,7 +11506,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (adminPlanAlert) adminPlanAlert.style.display = "none";
     adminPlanModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
   }
 
   function openEditPlanModal(plan) {
@@ -11337,7 +11548,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (adminPlanAlert) adminPlanAlert.style.display = "none";
     adminPlanModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
   }
 
   async function deletePlan(planId, name, subsCount) {
@@ -11467,19 +11678,19 @@ document.addEventListener("DOMContentLoaded", () => {
   if (adminPlanModalCloseBtn) {
     adminPlanModalCloseBtn.addEventListener("click", () => {
       if (adminPlanModal) adminPlanModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminPlanCancelBtn) {
     adminPlanCancelBtn.addEventListener("click", () => {
       if (adminPlanModal) adminPlanModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminPlanModalBackdrop) {
     adminPlanModalBackdrop.addEventListener("click", () => {
       if (adminPlanModal) adminPlanModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -11580,7 +11791,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (res.ok && data.status === "success") {
           if (adminPlanModal) adminPlanModal.style.display = "none";
-          document.body.style.overflow = "";
+          ModalScrollLock.sync();
           if (typeof showToast === "function") {
             showToast(data.message || (mode === "edit" ? "Plan updated successfully." : "Plan created successfully."), "success");
           }
@@ -11650,19 +11861,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (adminDateAlert) adminDateAlert.style.display = "none";
 
     adminDateModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
   }
 
   if (adminDateModalCloseBtn) {
     adminDateModalCloseBtn.addEventListener("click", () => {
       if (adminDateModal) adminDateModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminDateModalBackdrop) {
     adminDateModalBackdrop.addEventListener("click", () => {
       if (adminDateModal) adminDateModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -11705,7 +11916,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (res.ok && data.status === "success") {
           if (adminDateModal) adminDateModal.style.display = "none";
-          document.body.style.overflow = "";
+          ModalScrollLock.sync();
           if (typeof showToast === "function") showToast(data.message || "Subscription dates updated successfully.", "success");
           loadAdminSubscriptions();
           loadAdminMetrics();
@@ -11756,19 +11967,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (adminRenewSubAlert) adminRenewSubAlert.style.display = "none";
 
     adminRenewSubModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
   }
 
   if (adminRenewSubModalCloseBtn) {
     adminRenewSubModalCloseBtn.addEventListener("click", () => {
       if (adminRenewSubModal) adminRenewSubModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminRenewSubModalBackdrop) {
     adminRenewSubModalBackdrop.addEventListener("click", () => {
       if (adminRenewSubModal) adminRenewSubModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -11792,7 +12003,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (res.ok && data.status === "success") {
           if (adminRenewSubModal) adminRenewSubModal.style.display = "none";
-          document.body.style.overflow = "";
+          ModalScrollLock.sync();
           if (typeof showToast === "function") showToast(data.message || "Subscription renewed successfully.", "success");
           loadAdminSubscriptions();
           loadAdminMetrics();
@@ -11897,19 +12108,19 @@ document.addEventListener("DOMContentLoaded", () => {
     updateExtendCalculationPreview();
 
     adminExtendSubModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
   }
 
   if (adminExtendSubModalCloseBtn) {
     adminExtendSubModalCloseBtn.addEventListener("click", () => {
       if (adminExtendSubModal) adminExtendSubModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
   if (adminExtendSubModalBackdrop) {
     adminExtendSubModalBackdrop.addEventListener("click", () => {
       if (adminExtendSubModal) adminExtendSubModal.style.display = "none";
-      document.body.style.overflow = "";
+      ModalScrollLock.sync();
     });
   }
 
@@ -11967,7 +12178,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (res.ok && data.status === "success") {
           if (adminExtendSubModal) adminExtendSubModal.style.display = "none";
-          document.body.style.overflow = "";
+          ModalScrollLock.sync();
           if (typeof showToast === "function") showToast(data.message || "Subscription extended successfully.", "success");
           loadAdminSubscriptions();
           loadAdminMetrics();
@@ -12018,7 +12229,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function closeAdminAssignSubModal() {
     if (adminAssignSubModal) adminAssignSubModal.style.display = "none";
-    document.body.style.overflow = "";
+    ModalScrollLock.sync();
     if (adminAssignSubAlert) {
       adminAssignSubAlert.style.display = "none";
       adminAssignSubAlert.textContent = "";
@@ -12055,7 +12266,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     adminAssignSubModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
+    ModalScrollLock.lock("modal");
 
     // Load operators and active plans concurrently
     try {
@@ -15173,12 +15384,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const urlParams = new URLSearchParams(window.location.search);
     const initialId = urlParams.get("id");
     const isExplicitPublic = urlParams.get("public") === "1" || urlParams.get("view") === "home" || urlParams.get("view") === "landing";
-
-    if (initialView === "network-discovery" || window.location.pathname.startsWith("/network-discovery")) {
-      updateNavbarContext("network-discovery");
-      setSidebarActive("network-discovery");
-      return;
-    }
 
     // If initialView is landing (or no view in URL) and user is authenticated and not requesting explicit public view:
     if ((initialView === "landing" || !urlParams.has("view")) && currentUser && !isExplicitPublic) {

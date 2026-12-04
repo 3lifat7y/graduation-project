@@ -789,13 +789,21 @@ class PortScannerManager:
         # MODE 3: Network Subnet Scan (Two-Phase Host Discovery + Port Scan)
         # ----------------------------------------------------------------------
         elif scan_type == "network" and net_obj is not None:
-            # Phase 1: Host Liveness Discovery across usable subnet IPs
+            # Phase 1: Multi-Engine Host Discovery (ARP -> ICMP -> TCP) across usable subnet IPs
+            try:
+                from modules.network_discovery.discovery import probe_host_arp, probe_host_icmp
+            except ImportError:
+                probe_host_arp = None
+                probe_host_icmp = None
+
             hosts_to_probe = [str(ip) for ip in net_obj.hosts()]
             total_hosts = len(hosts_to_probe)
 
             with self._lock:
                 if self.session.get("scan_id") == scan_id:
-                    self.session["message"] = f"Phase 1/2: Discovering active hosts on {net_obj} ({total_hosts} addresses)..."
+                    self.session["message"] = (
+                        f"Phase 1/2: Discovering active devices on {net_obj} via ARP/ICMP/TCP ({total_hosts} addresses)..."
+                    )
 
             discovered_live_hosts = []
             hosts_checked = 0
@@ -807,7 +815,20 @@ class PortScannerManager:
                 async with semaphore:
                     if stop_event.is_set():
                         return None
-                    is_alive = await probe_host_liveness(host_ip, timeout=0.35)
+                    is_alive = False
+                    # 1. Fast Win32 SendARP check (sub-millisecond on local LAN)
+                    if probe_host_arp is not None:
+                        mac = await asyncio.to_thread(probe_host_arp, host_ip)
+                        if mac:
+                            is_alive = True
+                    # 2. ICMP Echo fallback (for routed subnets / non-ARP hosts)
+                    if not is_alive and not stop_event.is_set() and probe_host_icmp is not None:
+                        if await asyncio.to_thread(probe_host_icmp, host_ip, 300):
+                            is_alive = True
+                    # 3. Lightweight TCP liveness probe fallback
+                    if not is_alive and not stop_event.is_set():
+                        is_alive = await probe_host_liveness(host_ip, timeout=0.35)
+
                     hosts_checked += 1
                     phase1_pct = round((hosts_checked / total_hosts) * 40.0, 1)  # Phase 1 is 40% of overall progress
 
@@ -824,6 +845,8 @@ class PortScannerManager:
             for res in liveness_results:
                 if isinstance(res, str) and res:
                     discovered_live_hosts.append(res)
+
+            discovered_live_hosts.sort(key=lambda ip: ipaddress.IPv4Address(ip))
 
             with self._lock:
                 if self.session.get("scan_id") == scan_id:

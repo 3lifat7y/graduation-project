@@ -480,6 +480,24 @@
     if ((m = norm.match(/^Plan "([^"]+)" has zero active or historical subscriptions/i))) {
       return 'الباقة "' + m[1] + '" لا تحتوي على أي اشتراكات نشطة أو سابقة، ويمكن حذفها نهائياً بأمان من قاعدة البيانات.';
     }
+    if ((m = norm.match(/^Phase 1\/2:\s*Discovering active (?:devices|hosts) on ([^\s]+) via ARP\/ICMP\/TCP \((\d+) addresses\)\.\.\.$/i))) {
+      return 'المرحلة 1/2: جاري اكتشاف الأجهزة النشطة على الشبكة ' + m[1] + ' عبر ARP/ICMP/TCP (' + m[2] + ' عنوان)...';
+    }
+    if ((m = norm.match(/^Phase 1\/2:\s*Discovering active hosts on ([^\s]+) \((\d+) addresses\)\.\.\.$/i))) {
+      return 'المرحلة 1/2: جاري اكتشاف المضيفين النشطين على ' + m[1] + ' (' + m[2] + ' عنوان)...';
+    }
+    if ((m = norm.match(/^Phase 2\/2:\s*Found (\d+) active host\(s\)\.\s*Enumerating ports\.\.\.$/i))) {
+      return 'المرحلة 2/2: تم العثور على ' + m[1] + ' مضيف نشط. جاري فحص المنافذ...';
+    }
+    if ((m = norm.match(/^Network scan complete:\s*Discovered (\d+) active host\(s\) with (\d+) open port\(s\), (\d+) closed, (\d+) filtered in ([^\s]+)\.?$/i))) {
+      return 'اكتمل فحص الشبكة: تم اكتشاف ' + m[1] + ' مضيف نشط، و' + m[2] + ' منفذ مفتوح، و' + m[3] + ' مغلق، و' + m[4] + ' مُصفّى في ' + m[5] + '.';
+    }
+    if ((m = norm.match(/^Network scan completed\.\s*No active hosts responded in ([^\s]+)\.?$/i))) {
+      return 'اكتمل فحص الشبكة. لم يستجب أي مضيف نشط في ' + m[1] + '.';
+    }
+    if ((m = norm.match(/^Probing hosts \((\d+)\/(\d+) checked\)\s*[—-]\s*(\d+) responsive hosts discovered$/i))) {
+      return 'جاري فحص المضيفين (' + m[1] + '/' + m[2] + ') — تم اكتشاف ' + m[3] + ' مضيف مستجيب';
+    }
     return null;
   }
 

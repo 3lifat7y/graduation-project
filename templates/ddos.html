@@ -43,16 +43,19 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SCOUT Design System -->
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261204" />
   <script src="/static/i18n.js"></script>
   <script src="/static/i18n-locales.js"></script>
   <script src="/static/i18n-phrases.js"></script>
 </head>
 <body class="app-layout auth-anonymous sidebar-collapsed" data-i18n-page-title="app.pageTitle">
   <script>
-    // Anti-flash synchronous view & auth class initializer before first paint
+    // Anti-flash synchronous view, auth & sidebar state initializer before first paint
     (function() {
       try {
+        if (localStorage.getItem('nss_sidebar_collapsed') !== 'true') {
+          document.body.classList.remove('sidebar-collapsed');
+        }
         var params = new URLSearchParams(window.location.search);
         var v = (params.get('view') || '').toLowerCase();
         var viewMap = {
@@ -60,6 +63,8 @@
           'live': 'dedicated-mode-monitoring',
           'port-scanner': 'dedicated-mode-port-scanner',
           'scanner': 'dedicated-mode-port-scanner',
+          'network-discovery': 'dedicated-mode-network-discovery',
+          'discovery': 'dedicated-mode-network-discovery',
           'dashboard': 'dashboard-view',
           'plans': 'plans-view',
           'profile': 'profile-view',
@@ -215,7 +220,7 @@
           <i class="fas fa-bullseye nav-icon"></i>
           <span class="nav-text" data-i18n="nav.portScanner">Port Scanner</span>
         </a>
-        <a href="/network-discovery" class="sidebar-nav-item" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery" data-i18n-tooltip="nav.networkDiscovery">
+        <a href="/?view=network-discovery" class="sidebar-nav-item" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery" data-i18n-tooltip="nav.networkDiscovery">
           <i class="fas fa-sitemap nav-icon"></i>
           <span class="nav-text" data-i18n="nav.networkDiscovery">Network Discovery</span>
         </a>
@@ -446,7 +451,7 @@
               <a href="/?view=port-scanner" class="btn-secondary" id="heroPortScanBtn">
                 <i class="fas fa-bullseye"></i> Port Scanner
               </a>
-              <a href="/network-discovery" class="btn-secondary" id="heroDiscoveryBtn">
+              <a href="/?view=network-discovery" class="btn-secondary" id="heroDiscoveryBtn">
                 <i class="fas fa-sitemap"></i> Network Discovery
               </a>
             </div>
@@ -1206,6 +1211,404 @@
         </div>
       </section>
 
+
+      <!-- Section 3B: Local Network Discovery & Asset Inventory (Dedicated Operational Workspace) -->
+      <section class="nd-workspace-section" id="network-discovery" style="display:none;">
+    <main class="nd-main-container">
+      <!-- Hero Header -->
+      <section class="nd-hero-section">
+        <div class="nd-hero-badge">
+          <i class="fas fa-sitemap"></i>
+          <span data-i18n="nd.heroBadge">Autonomous Local Network Reconnaissance • ARP, ICMP & OUI Multi-Engine</span>
+        </div>
+        <h1 class="nd-hero-title" data-i18n-html="nd.heroTitleHtml">
+          Local <span class="gradient-text">Network Discovery</span> & Asset Inventory
+        </h1>
+        <p class="nd-hero-subtitle" data-i18n="nd.heroSubtitle">
+          Inspect your active local subnet in real time using non-intrusive ARP and ICMP probing. Identify connected hosts, hardware MAC addresses, OUI manufacturers, hostnames, and verified network infrastructure without impacting traffic.
+        </p>
+      </section>
+
+      <!-- Summary KPI Cards -->
+      <section class="nd-kpi-grid">
+        <div class="nd-kpi-card" id="cardKpiTotal" data-i18n-title="nd.kpi.totalDevicesTitle" title="Total unique IPv4 endpoints discovered on target subnet">
+          <div class="nd-kpi-icon"><i class="fas fa-server"></i></div>
+          <div class="nd-kpi-info">
+            <span class="nd-kpi-value" id="kpiTotalDevices">0</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.totalDevices">Discovered Devices</span>
+          </div>
+        </div>
+
+        <div class="nd-kpi-card highlight-green" id="cardKpiOnline" data-i18n-title="nd.kpi.onlineDevicesTitle" title="Hosts confirmed reachable via direct ARP, ICMP, or TCP probes">
+          <div class="nd-kpi-icon"><i class="fas fa-signal"></i></div>
+          <div class="nd-kpi-info">
+            <span class="nd-kpi-value" id="kpiOnlineDevices">0</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.onlineDevices">Confirmed Active</span>
+          </div>
+        </div>
+
+        <div class="nd-kpi-card highlight-amber" id="cardKpiUnverified" data-i18n-title="nd.kpi.unverifiedDevicesTitle" title="Neighbor table entries currently unverified by active liveness probes">
+          <div class="nd-kpi-icon"><i class="fas fa-clock-rotate-left"></i></div>
+          <div class="nd-kpi-info">
+            <span class="nd-kpi-value" id="kpiUnverifiedDevices">0</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.unverifiedDevices">Unverified / Cached</span>
+          </div>
+        </div>
+
+        <div class="nd-kpi-card highlight-cyan" id="cardKpiGateway" data-i18n-title="nd.kpi.gatewayTitle" title="Configured Default Gateway Router for this subnet">
+          <div class="nd-kpi-icon"><i class="fas fa-route"></i></div>
+          <div class="nd-kpi-info">
+            <span class="nd-kpi-value mono-ltr" id="kpiGatewayDevice">--</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.gateway">Default Gateway</span>
+          </div>
+        </div>
+
+        <div class="nd-kpi-card highlight-violet" id="cardKpiDuration" data-i18n-title="nd.kpi.durationTitle" title="Elapsed duration of the active or completed discovery sweep">
+          <div class="nd-kpi-icon"><i class="fas fa-stopwatch"></i></div>
+          <div class="nd-kpi-info">
+            <span class="nd-kpi-value" id="kpiScanDuration">0.0s</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.duration">Scan Duration</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subnet & Adapter Control Panel -->
+      <section class="nd-control-card">
+        <div class="nd-panel-header">
+          <div class="nd-panel-title-wrap">
+            <i class="fas fa-sliders nd-panel-icon"></i>
+            <div>
+              <h2 class="nd-panel-title" data-i18n="nd.panel.title">Network Subnet & Discovery Controls</h2>
+              <p class="nd-panel-desc" data-i18n="nd.panel.desc">Auto-detected adapter, routing parameters, and asynchronous discovery parameters.</p>
+            </div>
+          </div>
+          <div class="nd-badge-state" id="ndStateBadge" data-i18n="nd.state.ready">Ready</div>
+        </div>
+
+        <!-- Network Details Ribbon -->
+        <div class="nd-network-ribbon">
+          <div class="nd-ribbon-item">
+            <span class="nd-ribbon-label"><i class="fas fa-ethernet"></i> <span data-i18n="nd.ribbon.activeAdapter">Active Adapter</span></span>
+            <span class="nd-ribbon-val" id="ndAdapterName" data-i18n="nd.ribbon.detecting">Detecting...</span>
+          </div>
+          <div class="nd-ribbon-item">
+            <span class="nd-ribbon-label"><i class="fas fa-laptop"></i> <span data-i18n="nd.ribbon.localIp">Local Host IPv4</span></span>
+            <span class="nd-ribbon-val highlight mono-ltr" id="ndLocalIp">--</span>
+          </div>
+          <div class="nd-ribbon-item">
+            <span class="nd-ribbon-label"><i class="fas fa-fingerprint"></i> <span data-i18n="nd.ribbon.localMac">Host MAC Address</span></span>
+            <span class="nd-ribbon-val mono mono-ltr" id="ndLocalMac">--</span>
+          </div>
+          <div class="nd-ribbon-item">
+            <span class="nd-ribbon-label"><i class="fas fa-sitemap"></i> <span data-i18n="nd.ribbon.subnetMask">Subnet Mask</span></span>
+            <span class="nd-ribbon-val mono mono-ltr" id="ndSubnetMask">--</span>
+          </div>
+          <div class="nd-ribbon-item">
+            <span class="nd-ribbon-label"><i class="fas fa-route"></i> <span data-i18n="nd.ribbon.gateway">Gateway Router</span></span>
+            <span class="nd-ribbon-val highlight-gw mono-ltr" id="ndDefaultGateway">--</span>
+          </div>
+        </div>
+
+        <!-- Input & Action Bar -->
+        <div class="nd-form-row">
+          <div class="nd-input-group flex-grow">
+            <label for="ndSubnetInput" class="nd-input-label" data-i18n="nd.form.targetSubnet">Target Subnet (CIDR)</label>
+            <div class="nd-input-wrap">
+              <i class="fas fa-network-wired nd-input-icon"></i>
+              <input type="text" id="ndSubnetInput" class="nd-text-input mono-ltr" placeholder="e.g. 192.168.1.0/24" data-i18n-placeholder="nd.form.subnetPlaceholder" value="" />
+              <button type="button" class="nd-quick-fill-btn" id="ndUseLocalSubnetBtn" data-i18n-title="nd.form.localSubnetTitle" title="Reset to auto-detected local subnet">
+                <i class="fas fa-crosshairs"></i> <span data-i18n="nd.form.localSubnet">Local Subnet</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="nd-input-group">
+            <label for="ndTimeoutSelect" class="nd-input-label" data-i18n="nd.form.probeTimeout">Probe Timeout</label>
+            <select id="ndTimeoutSelect" class="nd-select-input">
+              <option value="0.3" data-i18n="nd.form.timeoutFast">Fast (300 ms)</option>
+              <option value="0.6" selected data-i18n="nd.form.timeoutBalanced">Balanced (600 ms)</option>
+              <option value="1.0" data-i18n="nd.form.timeoutThorough">Thorough (1000 ms)</option>
+            </select>
+          </div>
+
+          <div class="nd-input-group">
+            <label for="ndConcurrencySelect" class="nd-input-label" data-i18n="nd.form.concurrency">Concurrency</label>
+            <select id="ndConcurrencySelect" class="nd-select-input">
+              <option value="25" data-i18n="nd.form.threads25">25 Threads</option>
+              <option value="50" selected data-i18n="nd.form.threads50">50 Threads (Recommended)</option>
+              <option value="100" data-i18n="nd.form.threads100">100 Threads (Fast)</option>
+            </select>
+          </div>
+
+          <div class="nd-btn-group">
+            <button type="button" class="nd-btn nd-btn-primary" id="ndStartBtn">
+              <i class="fas fa-satellite-dish"></i>
+              <span class="btn-text" data-i18n="nd.btn.startDiscovery">Start Discovery</span>
+            </button>
+            <button type="button" class="nd-btn nd-btn-danger" id="ndStopBtn" style="display:none;">
+              <i class="fas fa-stop"></i>
+              <span class="btn-text" data-i18n="nd.btn.stopScan">Stop Scan</span>
+            </button>
+            <button type="button" class="nd-btn nd-btn-secondary" id="ndRescanBtn" data-i18n-title="nd.btn.rescanTitle" title="Perform a fresh discovery scan">
+              <i class="fas fa-rotate-right"></i>
+              <span class="btn-text" data-i18n="nd.btn.rescan">Rescan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Progress Bar -->
+        <div class="nd-progress-container" id="ndProgressBox" style="display:none;">
+          <div class="nd-progress-bar-wrap">
+            <div class="nd-progress-fill" id="ndProgressBar" style="width: 0%;"></div>
+          </div>
+          <div class="nd-progress-labels">
+            <div class="nd-progress-status-wrap">
+              <span class="nd-scan-radar-dot" id="ndScanRadarDot" aria-hidden="true"></span>
+              <span class="nd-progress-status" id="ndProgressStatus" data-i18n="nd.progress.probing">Probing local subnet addresses...</span>
+            </div>
+            <span class="nd-progress-pct" id="ndProgressPct">0%</span>
+          </div>
+        </div>
+
+        <!-- Error / Diagnostic Banner -->
+        <div class="nd-alert-banner" id="ndAlertBanner" style="display:none;">
+          <i class="fas fa-triangle-exclamation nd-alert-icon"></i>
+          <div class="nd-alert-content" id="ndAlertMessage">Error occurred.</div>
+        </div>
+
+        <!-- Previous Scan Comparison Ribbon -->
+        <div class="nd-history-ribbon" id="ndHistoryRibbon" style="display:none;">
+          <div class="nd-history-icon"><i class="fas fa-clock-rotate-left"></i></div>
+          <div class="nd-history-content">
+            <span class="nd-history-title" id="ndHistoryTitle" data-i18n="nd.history.title">Subnet Rescan Comparison</span>
+            <span class="nd-history-details" id="ndHistoryDetails" data-i18n="nd.history.comparing">Comparing against previous discovery results...</span>
+          </div>
+          <button type="button" class="nd-history-close-btn" id="ndHistoryCloseBtn" aria-label="Dismiss comparison">&times;</button>
+        </div>
+      </section>
+
+      <!-- Discovered Devices Inventory Section -->
+      <section class="nd-table-section">
+        <div class="nd-table-toolbar">
+          <div class="nd-filter-tabs" role="tablist" aria-label="Device inventory filter categories">
+            <button type="button" class="nd-filter-tab active" data-filter="all" role="tab" aria-selected="true"><span data-i18n="nd.filter.all">All</span> (<span id="countAll">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="online" role="tab" aria-selected="false"><span data-i18n="nd.filter.online">Confirmed Active</span> (<span id="countOnline">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="unverified" role="tab" aria-selected="false"><span data-i18n="nd.filter.unverified">Unverified</span> (<span id="countUnverified">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="router" role="tab" aria-selected="false"><span data-i18n="nd.filter.routers">Routers</span> (<span id="countRouters">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="computer" role="tab" aria-selected="false"><span data-i18n="nd.filter.computers">Computers</span> (<span id="countComputers">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="mobile" role="tab" aria-selected="false"><span data-i18n="nd.filter.mobile">Mobile</span> (<span id="countMobile">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="iot" role="tab" aria-selected="false"><span data-i18n="nd.filter.iot">IoT / Printers</span> (<span id="countIot">0</span>)</button>
+          </div>
+
+          <div class="nd-toolbar-right">
+            <div class="nd-search-wrap">
+              <i class="fas fa-search nd-search-icon" aria-hidden="true"></i>
+              <input type="text" id="ndSearchInput" class="nd-search-input" placeholder="Search IP, Hostname, MAC, Vendor, or Role..." data-i18n-placeholder="nd.search.placeholder" aria-label="Search discovered devices" />
+              <button type="button" class="nd-search-clear-btn" id="ndSearchClearBtn" data-i18n-aria="nd.search.clear" data-i18n-title="nd.search.clear" aria-label="Clear search query" title="Clear Search" style="display: none;">
+                <i class="fas fa-xmark"></i>
+              </button>
+            </div>
+
+            <!-- Export Actions Group -->
+            <div class="nd-export-group" role="group" aria-label="Export discovered devices">
+              <button type="button" class="nd-tool-btn" id="ndExportJsonBtn" data-i18n-title="nd.export.jsonTitle" title="Export discovered devices to JSON">
+                <i class="fas fa-file-code"></i>
+                <span class="tool-btn-text">JSON</span>
+              </button>
+              <button type="button" class="nd-tool-btn" id="ndExportCsvBtn" data-i18n-title="nd.export.csvTitle" title="Export discovered devices to CSV">
+                <i class="fas fa-file-csv"></i>
+                <span class="tool-btn-text">CSV</span>
+              </button>
+            </div>
+
+            <!-- Responsive View Switcher: Interactive Cards (Default) vs Compact Table -->
+            <div class="nd-view-switcher" role="group" aria-label="Device inventory layout">
+              <button type="button" class="nd-view-btn active" id="ndViewCardsBtn" data-view="cards" data-i18n-title="nd.view.cardsTitle" title="Display as Interactive Cards Grid" aria-pressed="true" aria-label="Cards view mode">
+                <i class="fas fa-grip" aria-hidden="true"></i>
+                <span class="view-btn-text" data-i18n="nd.view.cards">Cards</span>
+              </button>
+              <button type="button" class="nd-view-btn" id="ndViewTableBtn" data-view="table" data-i18n-title="nd.view.tableTitle" title="Display as Structured Table" aria-pressed="false" aria-label="Table view mode">
+                <i class="fas fa-table-list" aria-hidden="true"></i>
+                <span class="view-btn-text" data-i18n="nd.view.table">Table</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1. Responsive Device Cards Grid (Default View) -->
+        <div class="nd-cards-container" id="ndCardsContainer">
+          <div class="nd-device-cards-grid" id="ndCardsGrid">
+            <!-- Standby Empty State by Default -->
+            <div class="nd-empty-state">
+              <div class="nd-empty-icon"><i class="fas fa-satellite-dish"></i></div>
+              <h3 class="nd-empty-title" data-i18n="nd.empty.title">Ready for Network Reconnaissance</h3>
+              <p class="nd-empty-desc" data-i18n="nd.empty.desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Compact Table Container (Secondary View) -->
+        <div class="nd-table-wrapper" id="ndTableWrapper" style="display: none;">
+          <table class="nd-device-table" id="ndDeviceTable">
+            <thead>
+              <tr>
+                <th data-sort="hostname" class="th-hostname"><span data-i18n="nd.table.hostname">Device / Hostname</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="ip" class="th-ip"><span data-i18n="nd.table.ip">IPv4 Address</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="mac" class="th-mac"><span data-i18n="nd.table.mac">MAC Address</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="status" class="th-status"><span data-i18n="nd.table.status">Status</span> <i class="fas fa-sort"></i></th>
+                <th class="th-ports" data-i18n="nd.table.ports">Open Ports</th>
+                <th class="th-actions" data-i18n="nd.table.action">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ndTableBody">
+              <!-- Standby Empty State by Default -->
+              <tr class="nd-empty-row">
+                <td colspan="6">
+                  <div class="nd-empty-state">
+                    <div class="nd-empty-icon"><i class="fas fa-satellite-dish"></i></div>
+                    <h3 class="nd-empty-title" data-i18n="nd.empty.title">Ready for Network Reconnaissance</h3>
+                    <p class="nd-empty-desc" data-i18n="nd.empty.desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+  <!-- Device Detail Slide-Over Drawer / Modal -->
+  <div class="nd-modal-backdrop" id="ndDeviceModalBackdrop">
+    <div class="nd-device-modal" id="ndDeviceModal" role="dialog" aria-modal="true" aria-labelledby="modalDeviceTitle">
+      <div class="nd-modal-header">
+        <div class="nd-modal-title-row">
+          <div class="nd-modal-avatar" id="modalDeviceAvatar">
+            <i class="fas fa-laptop"></i>
+          </div>
+          <div>
+            <h3 class="nd-modal-title" id="modalDeviceTitle" data-i18n="nd.modal.title">Device Details</h3>
+            <span class="nd-modal-subtitle mono-ltr" id="modalDeviceSubtitle">IPv4: 192.168.1.1</span>
+          </div>
+        </div>
+        <button type="button" class="nd-modal-close-btn" id="modalCloseBtn" data-i18n-aria="common.close" aria-label="Close modal">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <div class="nd-modal-body">
+        <!-- 1. General Information Section -->
+        <div class="nd-modal-section">
+          <h4 class="nd-section-heading">
+            <i class="fas fa-circle-info"></i> <span data-i18n="nd.modal.generalInfo">General Information</span>
+          </h4>
+          <div class="nd-modal-meta-grid">
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-desktop"></i> <span data-i18n="nd.modal.hostname">Hostname</span></span>
+              <div class="field-val-wrap">
+                <span class="field-val" id="modalHostname" data-i18n="common.unknown">Unknown</span>
+                <button type="button" class="nd-copy-btn" data-copy="modalHostname" title="Copy Hostname"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-tags"></i> <span data-i18n="nd.modal.category">Inferred Category</span></span>
+              <div class="field-val" id="modalCategory">Unknown Device</div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-network-wired"></i> <span data-i18n="nd.modal.role">Device Role</span></span>
+              <div class="field-val" id="modalRole">Network Endpoint</div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-signal"></i> <span data-i18n="nd.modal.status">Device Status</span></span>
+              <div class="field-val" id="modalStatusWrap">
+                <span class="nd-status-pill online" id="modalStatusPill">
+                  <span class="status-pulse-dot"></span>
+                  <span id="modalStatusText" data-i18n="status.online">Online</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Network Information Section -->
+        <div class="nd-modal-section">
+          <h4 class="nd-section-heading">
+            <i class="fas fa-network-wired"></i> <span data-i18n="nd.modal.networkInfo">Network Information</span>
+          </h4>
+          <div class="nd-modal-meta-grid">
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-location-dot"></i> <span data-i18n="nd.modal.ipv4">IPv4 Address</span></span>
+              <div class="field-val-wrap">
+                <span class="field-val highlight mono-ltr" id="modalIp">192.168.1.1</span>
+                <button type="button" class="nd-copy-btn" data-copy="modalIp" title="Copy IP"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-fingerprint"></i> <span data-i18n="nd.modal.mac">Hardware MAC Address</span></span>
+              <div class="field-val-wrap">
+                <span class="field-val mono mono-ltr" id="modalMac">00:00:00:00:00:00</span>
+                <button type="button" class="nd-copy-btn" data-copy="modalMac" title="Copy MAC"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-industry"></i> <span data-i18n="nd.modal.vendor">Hardware Manufacturer (OUI)</span></span>
+              <div class="field-val" id="modalVendor" data-i18n="nd.device.unknownVendor">Unknown Vendor</div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-satellite-dish"></i> <span data-i18n="nd.modal.methods">Discovery Methods</span></span>
+              <div class="field-badges" id="modalMethods">
+                <span class="nd-method-chip">ARP</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Open Ports Section -->
+        <div class="nd-modal-section">
+          <h4 class="nd-section-heading">
+            <i class="fas fa-shield-halved"></i> <span data-i18n="nd.modal.openPorts">Open Ports</span>
+          </h4>
+          <div class="nd-ports-panel" id="modalPortsPanel">
+            <div class="nd-ports-summary-row">
+              <span class="nd-ports-status-badge" id="modalPortsStatusBadge">
+                <i class="fas fa-door-open"></i> <span id="modalPortsCountText" data-i18n="nd.device.notScanned">Not scanned</span>
+              </span>
+              <span class="nd-ports-helper-text" id="modalPortsHelperText" data-i18n="nd.modal.portsHelper">Run a targeted port scan on this host to enumerate active services.</span>
+            </div>
+            <div class="nd-ports-list" id="modalPortsList" style="display: none;">
+              <!-- Dynamically populated if open_ports array is present -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Scan Details Section -->
+        <div class="nd-modal-section">
+          <h4 class="nd-section-heading">
+            <i class="fas fa-stopwatch"></i> <span data-i18n="nd.modal.scanDetails">Scan Details</span>
+          </h4>
+          <div class="nd-modal-meta-grid">
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-clock"></i> <span data-i18n="nd.modal.lastSeen">Last Discovered</span></span>
+              <div class="field-val" id="modalLastSeen" data-i18n="nd.modal.justNow">Just now</div>
+            </div>
+
+            <div class="nd-modal-field">
+              <span class="field-label"><i class="fas fa-circle-question"></i> <span data-i18n="nd.modal.basis">Inference Basis</span></span>
+              <div class="field-val text-muted" id="modalBasis" data-i18n="common.na">N/A</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Actions Footer -->
+      <div class="nd-modal-footer">
+      </section>
+
       <!-- Section 4: Network Discovery (Landing Feature Intro) -->
       <section class="nd-landing-section" id="network-discovery-section">
         <div class="section-container">
@@ -1250,7 +1653,7 @@
                 </div>
 
                 <div class="nd-landing-cta">
-                  <a href="/network-discovery" class="btn-primary">
+                  <a href="/?view=network-discovery" class="btn-primary">
                     <i class="fas fa-arrow-up-right-from-square"></i> Open Dedicated Network Discovery Tool
                   </a>
                 </div>
@@ -4254,7 +4657,7 @@
             <a href="/#overview">Home</a>
             <a href="/?view=monitoring">Live Network Monitoring</a>
             <a href="/?view=port-scanner">Port Scanner</a>
-            <a href="/network-discovery">Network Discovery</a>
+            <a href="/?view=network-discovery">Network Discovery</a>
             <a href="/#threat-intelligence">Attack Classification</a>
             <a href="/#prevention">Defensive Architecture</a>
             <a href="/#public-pricing">Pricing & Plans</a>
@@ -5263,7 +5666,7 @@
   </div>
 
   <!-- SCOUT Client Controller -->
-  <script src="/static/main.js"></script>
+  <script src="/static/main.js?v=20261204"></script>
   <!-- SCOUT System Architecture Mind Map Controller -->
   <script src="/static/mindmap.js"></script>
 </body>

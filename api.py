@@ -2782,31 +2782,9 @@ from modules.network_discovery.discovery import network_discovery_manager
 @app.route('/network-discovery')
 def network_discovery_page():
     """
-    Renders the standalone Network Discovery cybersecurity dashboard.
-    Enforces authentication and active subscription with 'can_network_discovery' capability.
+    Legacy route redirected to the unified SPA Network Discovery view in ddos.html.
     """
-    from modules.auth.routes import get_current_user_from_request
-    from modules.subscriptions.decorators import evaluate_user_entitlement
-    from urllib.parse import quote_plus
-
-    user, _ = get_current_user_from_request(allow_disabled=True)
-    if not user:
-        return redirect('/login?notice=' + quote_plus('Authentication required to access Network Discovery.'))
-    if not user.is_active:
-        return redirect('/?view=suspended')
-    if user.role != 'Admin':
-        authorized, reason, context = evaluate_user_entitlement(user.id, required_feature="can_network_discovery")
-        if not authorized:
-            status = context.get("status")
-            if status in ("suspended", "disabled"):
-                return redirect('/?view=suspended')
-            elif status == "pending":
-                return redirect('/?view=plans&status=pending')
-            elif status == "expired":
-                return redirect('/?view=plans&status=expired&reason=' + quote_plus(reason))
-            else:
-                return redirect('/?view=plans&reason=' + quote_plus(reason))
-    return render_template('network_discovery.html')
+    return redirect('/?view=network-discovery')
 
 
 @app.route('/api/network-discovery/network-info', methods=['GET'])

@@ -372,6 +372,43 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Centralized Modal & Overlay Background Scroll Lock */
+html.modal-scroll-locked,
+body.modal-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+/* Global Modal Scroll Containment & Scroll-Chaining Prevention */
+.ps-modal-backdrop,
+.nd-modal-backdrop,
+.attack-details-modal,
+.auth-modal-overlay,
+.auth-modal,
+.mm-drawer-backdrop {
+  overscroll-behavior: none;
+}
+
+.ps-modal-dialog,
+.nd-device-modal,
+.attack-details-modal .modal-dialog,
+.auth-modal-card,
+.auth-modal-dialog {
+  max-height: min(90vh, 90dvh);
+  overscroll-behavior: contain;
+}
+
+.ps-modal-body,
+.nd-modal-body,
+.attack-details-modal .modal-body,
+.auth-modal-dialog .auth-modal-body,
+.mm-drawer-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
+
 /* Ambient glow removal */
 .ambient-glow {
   display: none !important;
@@ -477,8 +514,10 @@ div[id].scroll-target,
 
 body.dedicated-mode-monitoring section[id],
 body.dedicated-mode-port-scanner section[id],
+body.dedicated-mode-network-discovery section[id],
 body.dedicated-mode-monitoring #check-connection,
-body.dedicated-mode-port-scanner #port-scanner {
+body.dedicated-mode-port-scanner #port-scanner,
+body.dedicated-mode-network-discovery #network-discovery {
   scroll-margin-top: calc(var(--top-nav-height, 60px) + 68px);
 }
 
@@ -1468,11 +1507,13 @@ body.sidebar-collapsed .health-text-wrap {
    Page & Workspace View Isolation
 ============================================================================== */
 
-/* Home Page Mode: Live Monitoring and Port Scanner are completely hidden */
+/* Home Page Mode: Live Monitoring, Port Scanner, and Network Discovery workspace are completely hidden */
 body.home-view #check-connection,
 body.home-view #port-scanner,
-body:not(.dedicated-mode-monitoring):not(.dedicated-mode-port-scanner) #check-connection,
-body:not(.dedicated-mode-monitoring):not(.dedicated-mode-port-scanner) #port-scanner {
+body.home-view #network-discovery,
+body:not(.dedicated-mode-monitoring):not(.dedicated-mode-port-scanner):not(.dedicated-mode-network-discovery) #check-connection,
+body:not(.dedicated-mode-monitoring):not(.dedicated-mode-port-scanner):not(.dedicated-mode-network-discovery) #port-scanner,
+body:not(.dedicated-mode-monitoring):not(.dedicated-mode-port-scanner):not(.dedicated-mode-network-discovery) #network-discovery {
   display: none !important;
 }
 
@@ -1482,6 +1523,7 @@ body.dedicated-mode-monitoring #check-connection {
 }
 body.dedicated-mode-monitoring #overview,
 body.dedicated-mode-monitoring #port-scanner,
+body.dedicated-mode-monitoring #network-discovery,
 body.dedicated-mode-monitoring #network-discovery-section,
 body.dedicated-mode-monitoring #threat-intelligence,
 body.dedicated-mode-monitoring #prevention,
@@ -1497,6 +1539,7 @@ body.dedicated-mode-port-scanner #port-scanner {
 }
 body.dedicated-mode-port-scanner #overview,
 body.dedicated-mode-port-scanner #check-connection,
+body.dedicated-mode-port-scanner #network-discovery,
 body.dedicated-mode-port-scanner #network-discovery-section,
 body.dedicated-mode-port-scanner #threat-intelligence,
 body.dedicated-mode-port-scanner #prevention,
@@ -1506,12 +1549,29 @@ body.dedicated-mode-port-scanner .site-footer {
   display: none !important;
 }
 
+/* Dedicated Mode: Network Discovery */
+body.dedicated-mode-network-discovery #network-discovery {
+  display: block !important;
+}
+body.dedicated-mode-network-discovery #overview,
+body.dedicated-mode-network-discovery #check-connection,
+body.dedicated-mode-network-discovery #port-scanner,
+body.dedicated-mode-network-discovery #network-discovery-section,
+body.dedicated-mode-network-discovery #threat-intelligence,
+body.dedicated-mode-network-discovery #prevention,
+body.dedicated-mode-network-discovery #team,
+body.dedicated-mode-network-discovery #system-architecture,
+body.dedicated-mode-network-discovery .site-footer {
+  display: none !important;
+}
+
 /* Non-Homepage Views: Ensure Mind Map appears ONLY on Public Homepage */
 body.plans-view #system-architecture,
 body.admin-view #system-architecture,
 body.dashboard-view #system-architecture,
 body.dedicated-mode-monitoring #system-architecture,
 body.dedicated-mode-port-scanner #system-architecture,
+body.dedicated-mode-network-discovery #system-architecture,
 .network-discovery-page #system-architecture {
   display: none !important;
 }
@@ -4638,6 +4698,7 @@ body.dedicated-mode-port-scanner #system-architecture,
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .ps-modal-title-wrap {
@@ -4686,6 +4747,9 @@ body.dedicated-mode-port-scanner #system-architecture,
 .ps-modal-body {
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -10108,6 +10172,9 @@ body.dedicated-mode-port-scanner #system-architecture,
 .attack-details-modal .modal-body {
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
   font-size: 0.82rem;
   display: flex;
   flex-direction: column;
