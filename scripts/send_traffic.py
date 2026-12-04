@@ -21,15 +21,19 @@ Key Principles:
 import os
 import sys
 import json
+import math
 import time
 import random
 import socket
 import getpass
 import argparse
 import ipaddress
+import threading
+import webbrowser
 import urllib.request
 import urllib.error
-from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 from typing import Optional, Tuple, Dict, Any, List
 
@@ -368,6 +372,28 @@ def parse_args():
         type=str,
         default=None,
         help="Pre-obtained Bearer authentication token for /api/replay-feature."
+    )
+    parser.add_argument(
+        "--cli",
+        action="store_true",
+        help="Force terminal interactive CLI mode instead of launching the web UI."
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Do not automatically open the browser when launching the web UI."
+    )
+    parser.add_argument(
+        "--web-port",
+        type=int,
+        default=8765,
+        help="Local port for the built-in web UI server (default: 8765)."
+    )
+    parser.add_argument(
+        "--web-host",
+        type=str,
+        default="127.0.0.1",
+        help="Local bind host for the built-in web UI server (default: 127.0.0.1)."
     )
 
     # Backward-compatibility flags (for legacy wire traffic tests):
@@ -1283,6 +1309,884 @@ def run_benign_traffic_generator(
 
 
 # ==============================================================================
+# BUILT-IN WEB UI SERVER (ARABIC 5-STEP REPLAY DASHBOARD)
+# ==============================================================================
+
+SEND_TRAFFIC_HTML_PATH = Path(__file__).resolve().parent / "send_traffic.html"
+MAX_WEB_STORED_EVENTS = 5000
+
+
+def _mask_token(token: str) -> str:
+    if not token:
+        return ""
+    if len(token) <= 10:
+        return "*" * len(token)
+    return f"{token[:6]}...{token[-4:]}"
+
+
+def _sanitize_feature_value(val: Any) -> Any:
+    """Convert numpy/pandas scalars and non-finite floats into JSON-safe Python types."""
+    if hasattr(val, "item") and callable(val.item):
+        val = val.item()
+    if isinstance(val, float):
+        if math.isnan(val) or math.isinf(val):
+            return 0.0
+        return val
+    if isinstance(val, (int, str, bool)) or val is None:
+        return val
+    return str(val)
+
+
+def _extract_features(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of record features with 'Label' strictly excluded."""
+    return {
+        k: _sanitize_feature_value(v)
+        for k, v in record.items()
+        if k != "Label"
+    }
+
+
+def _is_attack_label(label: str) -> bool:
+    return label.lower() not in ("benign", "safe", "normal")
+
+
+class WebTrafficState:
+    """Thread-safe application state for dataset, auth session, and replay stream."""
+
+    def __init__(
+        self,
+        host: str = TARGET_HOST,
+        api_port: int = API_PORT,
+        interval: float = DATASET_INTERVAL_SECONDS,
+        dataset_path: Optional[str] = None,
+    ) -> None:
+        self.lock = threading.Lock()
+        self.host = host
+        self.api_port = int(api_port)
+        self.interval = float(interval)
+        self.custom_dataset_path = dataset_path
+
+        self.dataset_loaded = False
+        self.dataset_file: Optional[Path] = None
+        self.records_by_label: Dict[str, List[Dict[str, Any]]] = {}
+        self.sorted_label_counts: List[Tuple[str, int]] = []
+        self.dataset_error: Optional[str] = None
+
+        self.auth_token: Optional[str] = None
+        self.auth_user: Optional[Dict[str, Any]] = None
+        self.auth_role: Optional[str] = None
+        self.auth_display_user: Optional[str] = None
+
+        self.stream_status: str = "idle"
+        self.stream_thread: Optional[threading.Thread] = None
+        self.stop_event = threading.Event()
+        self.stream_label: Optional[str] = None
+        self.stream_mode: str = "count"
+        self.stream_requested_count: Optional[int] = None
+        self.stream_interval: float = float(interval)
+        self.stream_error_message: Optional[str] = None
+        self.events: List[Dict[str, Any]] = []
+        self.last_event_index: int = 0
+        self.stats: Dict[str, Any] = self._empty_stats()
+        self._stream_records: List[Dict[str, Any]] = []
+        self._latency_sum: float = 0.0
+        self._confidence_sum: float = 0.0
+        self._accumulated_elapsed: float = 0.0
+
+    @staticmethod
+    def _empty_stats() -> Dict[str, Any]:
+        return {
+            "sent": 0,
+            "successful_inferences": 0,
+            "matched": 0,
+            "mismatched": 0,
+            "failed": 0,
+            "accuracy": 0.0,
+            "avg_latency_ms": 0.0,
+            "avg_confidence": 0.0,
+            "elapsed_seconds": 0.0,
+            "throughput": 0.0,
+        }
+
+    def ensure_dataset_loaded(self) -> None:
+        with self.lock:
+            if self.dataset_loaded:
+                return
+            try:
+                ds_path = resolve_dataset_path(self.custom_dataset_path)
+                records_by_label, sorted_counts = load_dataset_records(ds_path)
+                self.dataset_file = ds_path
+                self.records_by_label = records_by_label
+                self.sorted_label_counts = sorted_counts
+                self.dataset_error = None
+                self.dataset_loaded = True
+            except Exception as ex:
+                self.dataset_error = str(ex)
+                self.dataset_loaded = False
+                raise
+
+    def get_init_payload(self) -> Dict[str, Any]:
+        self.ensure_dataset_loaded()
+        with self.lock:
+            total_records = sum(c for _, c in self.sorted_label_counts)
+            labels: List[Dict[str, Any]] = [
+                {
+                    "label": MIXED_LABEL_KEY,
+                    "display_name": "Mixed / All Labels [Random]",
+                    "count": total_records,
+                    "is_attack": True,
+                    "is_mixed": True,
+                }
+            ]
+            for lbl, cnt in self.sorted_label_counts:
+                labels.append(
+                    {
+                        "label": lbl,
+                        "display_name": lbl,
+                        "count": cnt,
+                        "is_attack": _is_attack_label(lbl),
+                        "is_mixed": False,
+                    }
+                )
+            return {
+                "status": "ok",
+                "config": {
+                    "host": self.host,
+                    "api_port": self.api_port,
+                    "interval": self.interval,
+                },
+                "dataset": {
+                    "filename": self.dataset_file.name if self.dataset_file else "",
+                    "path": str(self.dataset_file) if self.dataset_file else "",
+                    "total_records": total_records,
+                },
+                "labels": labels,
+            }
+
+    def start_stream(
+        self,
+        label: str,
+        mode: str,
+        count: Optional[int],
+        interval: float,
+        host: Optional[str] = None,
+        api_port: Optional[int] = None,
+    ) -> Tuple[int, Dict[str, Any]]:
+        self.ensure_dataset_loaded()
+
+        with self.lock:
+            if self.stream_status == "running" and self.stream_thread and self.stream_thread.is_alive():
+                return 409, {"status": "error", "error": "A stream is already running."}
+
+            if not self.auth_token:
+                return 401, {"status": "error", "error": "Authentication required. Please log in first."}
+
+            target_host = (host or self.host).strip()
+            target_port = int(api_port if api_port is not None else self.api_port)
+            valid, _, err = validate_ip_or_host(target_host)
+            if not valid:
+                return 400, {"status": "error", "error": f"Invalid host '{target_host}': {err}"}
+            if target_port < 1 or target_port > 65535:
+                return 400, {"status": "error", "error": "API port must be between 1 and 65535."}
+
+            mode_clean = str(mode or "").strip().lower()
+            if mode_clean not in ("continuous", "count"):
+                return 400, {"status": "error", "error": "Mode must be 'continuous' or 'count'."}
+
+            req_count: Optional[int] = None
+            if mode_clean == "count":
+                if count is None or int(count) <= 0:
+                    return 400, {"status": "error", "error": "Count must be a positive integer when mode is 'count'."}
+                req_count = int(count)
+
+            try:
+                req_interval = max(0.01, float(interval))
+            except (TypeError, ValueError):
+                return 400, {"status": "error", "error": "Interval must be a valid number."}
+
+            if label == MIXED_LABEL_KEY:
+                stream_records = build_mixed_balanced_records(self.records_by_label)
+            elif label in self.records_by_label:
+                stream_records = list(self.records_by_label[label])
+            else:
+                return 400, {"status": "error", "error": f"Unknown label '{label}'."}
+
+            if not stream_records:
+                return 400, {"status": "error", "error": f"No records available for label '{label}'."}
+
+            self.host = target_host
+            self.api_port = target_port
+            self.interval = req_interval
+            self.stop_event.clear()
+            self.stream_status = "running"
+            self.stream_label = label
+            self.stream_mode = mode_clean
+            self.stream_requested_count = req_count
+            self.stream_interval = req_interval
+            self.stream_error_message = None
+            self.events = []
+            self.last_event_index = 0
+            self.stats = self._empty_stats()
+            self._stream_records = stream_records
+            self._latency_sum = 0.0
+            self._confidence_sum = 0.0
+            self._accumulated_elapsed = 0.0
+
+            token_snapshot = self.auth_token
+            worker = threading.Thread(
+                target=self._run_stream_worker,
+                args=(stream_records, label, target_host, target_port, mode_clean, req_count, req_interval, token_snapshot, False),
+                daemon=True,
+                name="scout-replay-stream",
+            )
+            self.stream_thread = worker
+            worker.start()
+
+            return 200, {
+                "status": "ok",
+                "stream_status": "running",
+                "label": label,
+                "mode": mode_clean,
+                "count": req_count,
+                "interval": req_interval,
+            }
+
+    def resume_stream(self) -> Tuple[int, Dict[str, Any]]:
+        with self.lock:
+            if self.stream_status == "running" and self.stream_thread and self.stream_thread.is_alive():
+                return 409, {"status": "error", "error": "A stream is already running."}
+            if self.stream_status != "stopped":
+                return 400, {"status": "error", "error": "No paused/stopped stream available to resume."}
+            if not self.auth_token:
+                return 401, {"status": "error", "error": "Authentication required. Please log in first."}
+            if not self._stream_records or not self.stream_label:
+                return 400, {"status": "error", "error": "No previous stream configuration to resume."}
+            if self.stream_mode == "count" and self.stream_requested_count is not None:
+                if int(self.stats.get("sent", 0)) >= self.stream_requested_count:
+                    return 400, {"status": "error", "error": "Requested record count already completed."}
+
+            self.stop_event.clear()
+            self.stream_status = "running"
+            self.stream_error_message = None
+
+            worker = threading.Thread(
+                target=self._run_stream_worker,
+                args=(
+                    self._stream_records,
+                    self.stream_label,
+                    self.host,
+                    self.api_port,
+                    self.stream_mode,
+                    self.stream_requested_count,
+                    self.stream_interval,
+                    self.auth_token,
+                    True,
+                ),
+                daemon=True,
+                name="scout-replay-stream",
+            )
+            self.stream_thread = worker
+            worker.start()
+
+            return 200, {
+                "status": "ok",
+                "stream_status": "running",
+                "label": self.stream_label,
+                "mode": self.stream_mode,
+                "count": self.stream_requested_count,
+                "interval": self.stream_interval,
+            }
+
+    def stop_stream(self) -> Dict[str, Any]:
+        with self.lock:
+            self.stop_event.set()
+            worker = self.stream_thread
+            if self.stream_status == "running":
+                self.stream_status = "stopped"
+
+        if worker and worker.is_alive():
+            worker.join(timeout=2.0)
+
+        with self.lock:
+            if self.stream_status == "running":
+                self.stream_status = "stopped"
+            return {
+                "status": "ok",
+                "stream_status": self.stream_status,
+            }
+
+    def get_stream_status(self, since: int = 0) -> Dict[str, Any]:
+        with self.lock:
+            new_events = [ev for ev in self.events if ev["index"] > since]
+            return {
+                "status": "ok",
+                "stream_status": self.stream_status,
+                "label": self.stream_label,
+                "mode": self.stream_mode,
+                "requested_count": self.stream_requested_count,
+                "stats": dict(self.stats),
+                "error_message": self.stream_error_message,
+                "events": new_events,
+                "last_index": self.last_event_index,
+            }
+
+    def _run_stream_worker(
+        self,
+        stream_records: List[Dict[str, Any]],
+        label: str,
+        host: str,
+        api_port: int,
+        mode: str,
+        count: Optional[int],
+        interval: float,
+        auth_token: str,
+        resume: bool = False,
+    ) -> None:
+        if not resume and len(stream_records) > 1 and label != MIXED_LABEL_KEY:
+            random.shuffle(stream_records)
+
+        total_available = len(stream_records)
+        is_continuous = mode == "continuous"
+        endpoint = f"http://{host}:{api_port}/api/replay-feature"
+        timeout = float(CONNECT_TIMEOUT_SECONDS)
+        check_interval = float(CONNECTIVITY_CHECK_INTERVAL_SECONDS)
+
+        if resume:
+            with self.lock:
+                sent = int(self.stats.get("sent", 0))
+                successful_inferences = int(self.stats.get("successful_inferences", 0))
+                matched = int(self.stats.get("matched", 0))
+                mismatched = int(self.stats.get("mismatched", 0))
+                failed = int(self.stats.get("failed", 0))
+                latency_sum = float(self._latency_sum)
+                confidence_sum = float(self._confidence_sum)
+                base_elapsed = float(self._accumulated_elapsed)
+        else:
+            sent = 0
+            successful_inferences = 0
+            matched = 0
+            mismatched = 0
+            failed = 0
+            latency_sum = 0.0
+            confidence_sum = 0.0
+            base_elapsed = 0.0
+
+        consecutive_errors = 0
+        start_time = time.time()
+        last_check_time = start_time
+
+        final_status = "completed"
+        final_error: Optional[str] = None
+
+        try:
+            while not self.stop_event.is_set():
+                if not is_continuous and count is not None and sent >= count:
+                    break
+                now = time.time()
+                if is_continuous and (now - last_check_time) >= check_interval:
+                    last_check_time = now
+                    is_alive, check_err = check_destination_service(
+                        host,
+                        api_port,
+                        protocol="tcp",
+                        timeout=min(timeout, 2.0),
+                        check_http_endpoint=True,
+                        http_path="/api/health",
+                    )
+                    if not is_alive:
+                        final_status = "error"
+                        final_error = f"Target is no longer reachable ({check_err})."
+                        break
+
+                if sent > 0 and (sent % total_available == 0) and total_available > 1 and label != MIXED_LABEL_KEY:
+                    random.shuffle(stream_records)
+
+                pkt = stream_records[sent % total_available]
+                features = _extract_features(pkt)
+                record_label = str(pkt.get("Label", label)).strip()
+                payload = {
+                    "features": features,
+                    "ground_truth": record_label,
+                }
+
+                req_bytes = json.dumps(payload).encode("utf-8")
+                req_headers = {
+                    "Content-Type": "application/json",
+                    "User-Agent": "SCOUT-DatasetReplayStreamer/3.0",
+                    "Authorization": f"Bearer {auth_token}",
+                }
+                req = urllib.request.Request(endpoint, data=req_bytes, headers=req_headers, method="POST")
+
+                frame_start = time.time()
+                sent += 1
+                event_index = sent
+                event_ts = time.strftime("%H:%M:%S")
+                event_record: Dict[str, Any] = {
+                    "index": event_index,
+                    "ground_truth": record_label,
+                    "prediction": None,
+                    "confidence": None,
+                    "match": None,
+                    "latency_ms": None,
+                    "error": None,
+                    "timestamp": event_ts,
+                }
+
+                try:
+                    with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        dur_ms = round((time.time() - frame_start) * 1000.0, 1)
+                        resp_data = json.loads(resp.read().decode("utf-8"))
+                        if resp_data.get("status") == "success" and (
+                            "predicted_label" in resp_data or "prediction" in resp_data
+                        ):
+                            successful_inferences += 1
+                            consecutive_errors = 0
+                            latency_sum += dur_ms
+
+                            pred_label = resp_data.get("predicted_label", resp_data.get("prediction", "Unknown"))
+                            truth_label = resp_data.get("ground_truth", record_label)
+                            conf = round(float(resp_data.get("confidence", 0.0)), 1)
+                            is_match = bool(resp_data.get("match", False))
+                            confidence_sum += conf
+
+                            if is_match:
+                                matched += 1
+                            else:
+                                mismatched += 1
+
+                            event_record.update(
+                                {
+                                    "ground_truth": truth_label,
+                                    "prediction": pred_label,
+                                    "confidence": conf,
+                                    "match": is_match,
+                                    "latency_ms": dur_ms,
+                                }
+                            )
+                        else:
+                            failed += 1
+                            consecutive_errors += 1
+                            event_record["latency_ms"] = dur_ms
+                            event_record["error"] = resp_data.get("error", "Invalid inference response from receiver")
+
+                except urllib.error.HTTPError as he:
+                    dur_ms = round((time.time() - frame_start) * 1000.0, 1)
+                    failed += 1
+                    consecutive_errors += 1
+                    err_body = ""
+                    try:
+                        raw_err = he.read().decode("utf-8", errors="replace")
+                        err_json = json.loads(raw_err)
+                        err_body = err_json.get("error") or err_json.get("message") or raw_err
+                    except Exception:
+                        pass
+                    event_record["latency_ms"] = dur_ms
+                    event_record["error"] = f"HTTP {he.code}: {err_body or he.reason}"
+
+                except Exception as ex:
+                    dur_ms = round((time.time() - frame_start) * 1000.0, 1)
+                    failed += 1
+                    consecutive_errors += 1
+                    event_record["latency_ms"] = dur_ms
+                    event_record["error"] = str(ex)
+
+                elapsed = max(0.001, round(base_elapsed + (time.time() - start_time), 2))
+                avg_lat = round(latency_sum / successful_inferences, 1) if successful_inferences > 0 else 0.0
+                avg_conf = round(confidence_sum / successful_inferences, 1) if successful_inferences > 0 else 0.0
+                acc_pct = round((matched / successful_inferences) * 100.0, 2) if successful_inferences > 0 else 0.0
+                throughput = round(sent / elapsed, 2)
+
+                with self.lock:
+                    self.events.append(event_record)
+                    if len(self.events) > MAX_WEB_STORED_EVENTS:
+                        self.events = self.events[-MAX_WEB_STORED_EVENTS:]
+                    self.last_event_index = event_index
+                    self._latency_sum = latency_sum
+                    self._confidence_sum = confidence_sum
+                    self._accumulated_elapsed = elapsed
+                    self.stats = {
+                        "sent": sent,
+                        "successful_inferences": successful_inferences,
+                        "matched": matched,
+                        "mismatched": mismatched,
+                        "failed": failed,
+                        "accuracy": acc_pct,
+                        "avg_latency_ms": avg_lat,
+                        "avg_confidence": avg_conf,
+                        "elapsed_seconds": elapsed,
+                        "throughput": throughput,
+                    }
+
+                if consecutive_errors >= 10:
+                    final_status = "error"
+                    final_error = "Reached 10 consecutive transmission errors."
+                    break
+
+                if not is_continuous and count is not None and (successful_inferences >= count or sent >= count):
+                    final_status = "completed"
+                    break
+
+                if self.stop_event.wait(interval):
+                    final_status = "stopped"
+                    break
+
+            if self.stop_event.is_set():
+                final_status = "stopped"
+        except Exception as ex:
+            final_status = "error"
+            final_error = str(ex)
+        finally:
+            with self.lock:
+                self.stream_status = final_status
+                self.stream_error_message = final_error
+
+
+class WebTrafficHandler(BaseHTTPRequestHandler):
+    """HTTP request handler for SCOUT Web Traffic Sender UI and APIs."""
+
+    server_version = "SCOUTWebTrafficSender/1.0"
+
+    @property
+    def app_state(self) -> WebTrafficState:
+        return self.server.app_state  # type: ignore[attr-defined]
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+    def _send_json(self, status_code: int, payload: Dict[str, Any]) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json_body(self) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        content_len = int(self.headers.get("Content-Length", "0") or "0")
+        if content_len <= 0:
+            return {}, None
+        try:
+            raw = self.rfile.read(content_len).decode("utf-8")
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                return None, "JSON body must be an object."
+            return data, None
+        except Exception as ex:
+            return None, f"Invalid JSON request body: {ex}"
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path in ("/", "/index.html"):
+            self._handle_index()
+            return
+
+        if path == "/api/ui/init":
+            self._handle_init()
+            return
+
+        if path == "/api/ui/stream/status":
+            qs = parse_qs(parsed.query)
+            try:
+                since = int(qs.get("since", ["0"])[0])
+            except ValueError:
+                since = 0
+            self._send_json(200, self.app_state.get_stream_status(since=since))
+            return
+
+        self._send_json(404, {"status": "error", "error": f"Not found: {path}"})
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/api/ui/preflight":
+            self._handle_preflight()
+            return
+
+        if path == "/api/ui/login":
+            self._handle_login()
+            return
+
+        if path == "/api/ui/stream/start":
+            self._handle_stream_start()
+            return
+
+        if path == "/api/ui/stream/resume":
+            code, payload = self.app_state.resume_stream()
+            self._send_json(code, payload)
+            return
+
+        if path == "/api/ui/stream/stop":
+            self._send_json(200, self.app_state.stop_stream())
+            return
+
+        self._send_json(404, {"status": "error", "error": f"Not found: {path}"})
+
+    def _handle_index(self) -> None:
+        if not SEND_TRAFFIC_HTML_PATH.exists():
+            self._send_json(404, {"status": "error", "error": "send_traffic.html not found."})
+            return
+        content = SEND_TRAFFIC_HTML_PATH.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+    def _handle_init(self) -> None:
+        try:
+            payload = self.app_state.get_init_payload()
+            self._send_json(200, payload)
+        except Exception as ex:
+            self._send_json(500, {"status": "error", "error": str(ex)})
+
+    def _handle_preflight(self) -> None:
+        body, err = self._read_json_body()
+        if err is not None or body is None:
+            self._send_json(400, {"status": "error", "reachable": False, "error": err})
+            return
+
+        state = self.app_state
+        host = str(body.get("host") or state.host).strip()
+        try:
+            api_port = int(body.get("api_port") if body.get("api_port") is not None else state.api_port)
+        except (TypeError, ValueError):
+            self._send_json(400, {"status": "error", "reachable": False, "error": "Invalid API port."})
+            return
+
+        if api_port < 1 or api_port > 65535:
+            self._send_json(400, {"status": "error", "reachable": False, "error": "API port must be between 1 and 65535."})
+            return
+
+        valid, resolved_ip, host_err = validate_ip_or_host(host)
+        if not valid:
+            self._send_json(
+                400,
+                {
+                    "status": "error",
+                    "reachable": False,
+                    "host": host,
+                    "api_port": api_port,
+                    "resolved_ip": "",
+                    "error": host_err,
+                },
+            )
+            return
+
+        reachable, reason = check_destination_service(
+            host,
+            api_port,
+            protocol="tcp",
+            timeout=max(float(CONNECT_TIMEOUT_SECONDS), 15.0),
+            check_http_endpoint=True,
+            http_path="/api/health",
+        )
+        with state.lock:
+            state.host = host
+            state.api_port = api_port
+
+        self._send_json(
+            200,
+            {
+                "status": "ok" if reachable else "error",
+                "reachable": reachable,
+                "host": host,
+                "api_port": api_port,
+                "resolved_ip": resolved_ip,
+                "error": reason,
+            },
+        )
+
+    def _handle_login(self) -> None:
+        body, err = self._read_json_body()
+        if err is not None or body is None:
+            self._send_json(400, {"status": "error", "authenticated": False, "error": err})
+            return
+
+        state = self.app_state
+        host = str(body.get("host") or state.host).strip()
+        try:
+            api_port = int(body.get("api_port") if body.get("api_port") is not None else state.api_port)
+        except (TypeError, ValueError):
+            self._send_json(400, {"status": "error", "authenticated": False, "error": "Invalid API port."})
+            return
+
+        identifier = str(body.get("identifier") or "").strip()
+        password = body.get("password")
+        password = "" if password is None else str(password)
+
+        if not identifier:
+            self._send_json(400, {"status": "error", "authenticated": False, "error": "Identifier is required."})
+            return
+        if not password:
+            self._send_json(400, {"status": "error", "authenticated": False, "error": "Password cannot be empty."})
+            return
+
+        login_url = f"http://{host}:{api_port}/api/auth/login"
+        payload = json.dumps({"identifier": identifier, "password": password}).encode("utf-8")
+        req = urllib.request.Request(
+            login_url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "SCOUT-DatasetReplayStreamer/3.0",
+            },
+            method="POST",
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=max(float(CONNECT_TIMEOUT_SECONDS), 5.0)) as resp:
+                resp_data = json.loads(resp.read().decode("utf-8"))
+                token = resp_data.get("token")
+                if not token:
+                    self._send_json(
+                        502,
+                        {
+                            "status": "error",
+                            "authenticated": False,
+                            "error": "Login response did not contain a session token.",
+                        },
+                    )
+                    return
+
+                user_info = resp_data.get("user") or {}
+                display_user = user_info.get("username") or user_info.get("email") or identifier
+                role = user_info.get("role", "User")
+                token_str = str(token)
+
+                with state.lock:
+                    state.host = host
+                    state.api_port = api_port
+                    state.auth_token = token_str
+                    state.auth_user = user_info
+                    state.auth_role = role
+                    state.auth_display_user = display_user
+
+                self._send_json(
+                    200,
+                    {
+                        "status": "ok",
+                        "authenticated": True,
+                        "user": user_info,
+                        "role": role,
+                        "display_user": display_user,
+                        "token_masked": _mask_token(token_str),
+                    },
+                )
+        except urllib.error.HTTPError as he:
+            err_msg = f"HTTP {he.code}"
+            try:
+                raw_err = he.read().decode("utf-8", errors="replace")
+                err_json = json.loads(raw_err)
+                err_msg = err_json.get("message") or err_json.get("error") or err_msg
+            except Exception:
+                pass
+            self._send_json(
+                he.code if 400 <= he.code < 600 else 401,
+                {"status": "error", "authenticated": False, "error": err_msg},
+            )
+        except Exception as ex:
+            self._send_json(
+                502,
+                {"status": "error", "authenticated": False, "error": f"Connection error: {ex}"},
+            )
+
+    def _handle_stream_start(self) -> None:
+        body, err = self._read_json_body()
+        if err is not None or body is None:
+            self._send_json(400, {"status": "error", "error": err})
+            return
+
+        label = str(body.get("label") or "").strip()
+        if not label:
+            self._send_json(400, {"status": "error", "error": "Label is required."})
+            return
+
+        mode = str(body.get("mode") or "count").strip().lower()
+        count = body.get("count")
+        interval = body.get("interval", self.app_state.interval)
+        host = body.get("host")
+        api_port = body.get("api_port")
+
+        code, resp = self.app_state.start_stream(
+            label=label,
+            mode=mode,
+            count=count,
+            interval=interval,
+            host=host,
+            api_port=api_port,
+        )
+        self._send_json(code, resp)
+
+
+class ScoutWebServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, server_address: Tuple[str, int], app_state: WebTrafficState) -> None:
+        self.app_state = app_state
+        super().__init__(server_address, WebTrafficHandler)
+
+
+def create_web_server(
+    bind_host: str = "127.0.0.1",
+    bind_port: int = 8765,
+    target_host: str = TARGET_HOST,
+    api_port: int = API_PORT,
+    interval: float = DATASET_INTERVAL_SECONDS,
+    dataset_path: Optional[str] = None,
+    state: Optional[WebTrafficState] = None,
+) -> ScoutWebServer:
+    app_state = state or WebTrafficState(
+        host=target_host,
+        api_port=api_port,
+        interval=interval,
+        dataset_path=dataset_path,
+    )
+    return ScoutWebServer((bind_host, bind_port), app_state)
+
+
+def run_web_ui(
+    bind_host: str = "127.0.0.1",
+    bind_port: int = 8765,
+    target_host: str = TARGET_HOST,
+    api_port: int = API_PORT,
+    interval: float = DATASET_INTERVAL_SECONDS,
+    dataset_path: Optional[str] = None,
+    open_browser: bool = True,
+) -> None:
+    """Starts the built-in SCOUT Web Traffic Sender UI server and opens the browser."""
+    server = create_web_server(
+        bind_host=bind_host,
+        bind_port=bind_port,
+        target_host=target_host,
+        api_port=api_port,
+        interval=interval,
+        dataset_path=dataset_path,
+    )
+    actual_port = server.server_address[1]
+    url = f"http://{bind_host}:{actual_port}/"
+    print("=" * 78)
+    print(f"  SCOUT Web Traffic Sender running at: {url}")
+    print("  Press Ctrl+C to stop. (Use --cli for terminal mode)")
+    print("=" * 78)
+
+    if open_browser:
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[SCOUT] Shutting down Web Traffic Sender...")
+    finally:
+        server.app_state.stop_stream()
+        server.server_close()
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 
@@ -1295,6 +2199,31 @@ def main():
     except Exception as ex:
         print(f"\n❌ CONFIGURATION ERROR: {ex}\n")
         sys.exit(1)
+
+    # Launch built-in Web UI by default unless CLI/headless automation flags are used
+    use_cli = (
+        bool(_safe_get(args, "cli", bool, default=False))
+        or cfg["list_labels"]
+        or cfg["check_only"]
+        or cfg["mode"] == "real_traffic"
+        or bool(cfg.get("label") and cfg.get("auto_confirm"))
+    )
+    if not use_cli:
+        web_host = _safe_get(args, "web_host", str, default="127.0.0.1") or "127.0.0.1"
+        web_port = _safe_get(args, "web_port", int, default=8765)
+        if web_port is None:
+            web_port = 8765
+        no_browser = bool(_safe_get(args, "no_browser", bool, default=False))
+        run_web_ui(
+            bind_host=web_host,
+            bind_port=web_port,
+            target_host=cfg["host"],
+            api_port=cfg["api_port"],
+            interval=cfg["interval"],
+            dataset_path=cfg["dataset_path"],
+            open_browser=not no_browser,
+        )
+        return
 
     host = cfg["host"]
     target_api_url = f"http://{host}:{cfg['api_port']}"

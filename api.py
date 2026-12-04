@@ -1584,24 +1584,63 @@ def get_adapter_info():
         }), 200 if available else 500
 
 
-@app.route('/api/health', methods=['GET'])
-def get_health_status():
-    """Lightweight connectivity health check endpoint for remote test clients and local monitoring."""
+_HEALTH_CACHE_LOCK = threading.Lock()
+_HEALTH_CACHE_DATA = None
+_HEALTH_CACHE_TIME = 0.0
+_HEALTH_CACHE_TTL = 60.0
+_HEALTH_REFRESHING = False
+
+
+def _refresh_health_cache_sync():
+    global _HEALTH_CACHE_DATA, _HEALTH_CACHE_TIME, _HEALTH_REFRESHING
     try:
         adapter, driver_status = auto_detect_primary_interface()
-        return jsonify({
-            "status": "ok",
-            "service": "SocNet DDoS-Guard",
-            "monitoring": is_monitoring,
+        data = {
             "primary_adapter": {
                 "name": adapter.get("name"),
                 "type": adapter.get("type"),
                 "ip": adapter.get("primary_ip"),
                 "status": adapter.get("status"),
                 "index": adapter.get("index"),
-                "network_name": adapter.get("network_name")
+                "network_name": adapter.get("network_name"),
             },
             "can_capture_live": driver_status.get("can_capture_live", False),
+        }
+        with _HEALTH_CACHE_LOCK:
+            _HEALTH_CACHE_DATA = data
+            _HEALTH_CACHE_TIME = time.time()
+    finally:
+        with _HEALTH_CACHE_LOCK:
+            _HEALTH_REFRESHING = False
+
+
+@app.route('/api/health', methods=['GET'])
+def get_health_status():
+    """Lightweight connectivity health check endpoint for remote test clients and local monitoring."""
+    global _HEALTH_REFRESHING
+    try:
+        now = time.time()
+        with _HEALTH_CACHE_LOCK:
+            cached = _HEALTH_CACHE_DATA
+            is_stale = (now - _HEALTH_CACHE_TIME) > _HEALTH_CACHE_TTL
+            should_bg_refresh = cached is not None and is_stale and not _HEALTH_REFRESHING
+            if should_bg_refresh:
+                _HEALTH_REFRESHING = True
+
+        if should_bg_refresh:
+            threading.Thread(target=_refresh_health_cache_sync, daemon=True).start()
+
+        if cached is None:
+            _refresh_health_cache_sync()
+            with _HEALTH_CACHE_LOCK:
+                cached = _HEALTH_CACHE_DATA
+
+        return jsonify({
+            "status": "ok",
+            "service": "SocNet DDoS-Guard",
+            "monitoring": is_monitoring,
+            "primary_adapter": cached["primary_adapter"],
+            "can_capture_live": cached["can_capture_live"],
             "traffic_test_port": getattr(app, "traffic_test_port", 8080),
             "timestamp": time.time()
         }), 200

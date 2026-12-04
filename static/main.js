@@ -17,9 +17,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function isElementVisible(el) {
       if (!el || !el.isConnected) return false;
+      const ndBackdrop = el.classList.contains("nd-modal-backdrop") ? el : el.closest(".nd-modal-backdrop");
+      if (ndBackdrop && !ndBackdrop.classList.contains("open")) return false;
       const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden") return false;
-      if (el.classList.contains("nd-modal-backdrop") && !el.classList.contains("open")) return false;
+      if (st.display === "none" || st.visibility === "hidden" || st.pointerEvents === "none" || parseFloat(st.opacity) === 0) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return false;
       return true;
     }
 
@@ -32,16 +35,31 @@ document.addEventListener("DOMContentLoaded", () => {
       return false;
     }
 
+    let isSyncing = false;
+    let overlayObserver = null;
+
     function applyLock() {
-      document.documentElement.classList.add("modal-scroll-locked");
-      document.body.classList.add("modal-scroll-locked");
-      document.body.style.overflow = "";
+      if (!document.documentElement.classList.contains("modal-scroll-locked")) {
+        document.documentElement.classList.add("modal-scroll-locked");
+      }
+      if (!document.body.classList.contains("modal-scroll-locked")) {
+        document.body.classList.add("modal-scroll-locked");
+      }
+      if (document.body.style.overflow !== "") {
+        document.body.style.overflow = "";
+      }
     }
 
     function releaseLock() {
-      document.documentElement.classList.remove("modal-scroll-locked");
-      document.body.classList.remove("modal-scroll-locked");
-      document.body.style.overflow = "";
+      if (document.documentElement.classList.contains("modal-scroll-locked")) {
+        document.documentElement.classList.remove("modal-scroll-locked");
+      }
+      if (document.body.classList.contains("modal-scroll-locked")) {
+        document.body.classList.remove("modal-scroll-locked");
+      }
+      if (document.body.style.overflow !== "") {
+        document.body.style.overflow = "";
+      }
       if (typeof savedScrollY === "number" && Math.abs(window.scrollY - savedScrollY) > 2) {
         window.scrollTo({ top: savedScrollY, behavior: "instant" });
       }
@@ -68,33 +86,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function sync() {
-      if (hasVisibleOverlay()) {
-        if (!document.documentElement.classList.contains("modal-scroll-locked")) {
-          savedScrollY = window.scrollY || window.pageYOffset || 0;
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+        if (hasVisibleOverlay()) {
+          if (!document.documentElement.classList.contains("modal-scroll-locked")) {
+            savedScrollY = window.scrollY || window.pageYOffset || 0;
+          }
+          applyLock();
+        } else {
+          activeLocks.clear();
+          releaseLock();
         }
-        applyLock();
-      } else {
-        activeLocks.clear();
-        releaseLock();
+      } finally {
+        if (overlayObserver) {
+          overlayObserver.takeRecords();
+        }
+        isSyncing = false;
       }
     }
 
     // Observe modal/drawer visibility changes so stacked or newly added overlays never leak background scroll
     if (typeof MutationObserver !== "undefined" && document.body) {
       let syncScheduled = false;
-      const overlayObserver = new MutationObserver((mutations) => {
+      overlayObserver = new MutationObserver((mutations) => {
+        if (isSyncing) return;
         let relevant = false;
         for (const m of mutations) {
           const t = m.target;
           if (!t || !t.matches) continue;
-          if (t === document.body || t.matches('[role="dialog"], .ps-modal-backdrop, .nd-modal-backdrop, .attack-details-modal, .auth-modal')) {
+          if (t !== document.body && t.matches('[role="dialog"], .ps-modal-backdrop, .nd-modal-backdrop, .attack-details-modal, .auth-modal')) {
             relevant = true;
             break;
           }
         }
         if (relevant && !syncScheduled) {
           syncScheduled = true;
-          queueMicrotask(() => {
+          requestAnimationFrame(() => {
             syncScheduled = false;
             sync();
           });
@@ -9000,6 +9028,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (tabKey === "users") viewKey = "admin-users";
     else if (tabKey === "plans") viewKey = "admin-plans";
     else if (tabKey === "subscriptions") viewKey = "admin-subs";
+    else if (tabKey === "payments") viewKey = "admin-payments";
     else if (tabKey === "requests") viewKey = "admin-requests";
     else if (tabKey === "audit") viewKey = "admin-audit";
     else if (tabKey === "profile") viewKey = "admin-profile";

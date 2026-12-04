@@ -349,6 +349,7 @@
   const origTextMap = new WeakMap();
   const origAttrMap = new WeakMap();
   let isApplying = false;
+  let domObserver = null;
 
   function registerPhraseMap(map) {
     if (!map || typeof map !== 'object') return;
@@ -580,11 +581,17 @@
           }
           const lead = raw.match(/^\s*/)[0];
           const trail = raw.match(/\s*$/)[0];
-          node.nodeValue = lead + translated + trail;
+          const nextVal = lead + translated + trail;
+          if (node.nodeValue !== nextVal) {
+            node.nodeValue = nextVal;
+          }
         }
       } else {
         if (origTextMap.has(node)) {
-          node.nodeValue = origTextMap.get(node);
+          const origVal = origTextMap.get(node);
+          if (node.nodeValue !== origVal) {
+            node.nodeValue = origVal;
+          }
         }
       }
     });
@@ -594,15 +601,24 @@
     const scope = root || document;
     if (!scope || !scope.querySelectorAll) return;
     isApplying = true;
+    if (domObserver) {
+      domObserver.disconnect();
+    }
     try {
       scope.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        if (key) el.textContent = t(key);
+        if (key) {
+          const nextText = t(key);
+          if (el.textContent !== nextText) el.textContent = nextText;
+        }
       });
 
       scope.querySelectorAll('[data-i18n-html]').forEach((el) => {
         const key = el.getAttribute('data-i18n-html');
-        if (key) el.innerHTML = t(key);
+        if (key) {
+          const nextHtml = t(key);
+          if (el.innerHTML !== nextHtml) el.innerHTML = nextHtml;
+        }
       });
 
       scope.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
@@ -637,6 +653,10 @@
       updateLanguageSwitchers();
     } finally {
       isApplying = false;
+      if (domObserver && document.body) {
+        domObserver.takeRecords();
+        domObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
     }
   }
 
@@ -691,8 +711,9 @@
 
   function startMutationObserver() {
     if (typeof MutationObserver === 'undefined' || !document.body) return;
+    if (domObserver) return;
     let pendingTimer = null;
-    const observer = new MutationObserver((mutations) => {
+    domObserver = new MutationObserver((mutations) => {
       if (isApplying || currentLang !== 'ar') return;
       if (pendingTimer) return;
       pendingTimer = setTimeout(() => {
@@ -700,9 +721,9 @@
         if (currentLang === 'ar' && !isApplying) {
           applyTranslations(document.body);
         }
-      }, 40);
+      }, 80);
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    domObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   // Apply immediately on load

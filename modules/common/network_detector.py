@@ -29,9 +29,10 @@ OFFICIAL_NPCAP_DOWNLOAD_URL = "https://npcap.com/"
 
 # Thread-safe in-memory cache for Windows network adapter discovery
 _adapter_cache_lock = threading.Lock()
+_adapter_refresh_lock = threading.Lock()
 _adapter_cache_time: float = 0.0
 _adapter_cache_data: List[Dict[str, Any]] = []
-ADAPTER_CACHE_TTL_SECONDS: float = 3.0
+ADAPTER_CACHE_TTL_SECONDS: float = 60.0
 
 
 def is_admin_user() -> bool:
@@ -377,6 +378,20 @@ def get_windows_network_adapters(force_refresh: bool = False) -> List[Dict[str, 
         if not force_refresh and (now - _adapter_cache_time < ADAPTER_CACHE_TTL_SECONDS) and _adapter_cache_data:
             return [dict(ad) for ad in _adapter_cache_data]
 
+    _adapter_refresh_lock.acquire()
+    try:
+        with _adapter_cache_lock:
+            now = time.time()
+            if not force_refresh and (now - _adapter_cache_time < ADAPTER_CACHE_TTL_SECONDS) and _adapter_cache_data:
+                return [dict(ad) for ad in _adapter_cache_data]
+
+        return _get_windows_network_adapters_uncached()
+    finally:
+        _adapter_refresh_lock.release()
+
+
+def _get_windows_network_adapters_uncached() -> List[Dict[str, Any]]:
+    global _adapter_cache_time, _adapter_cache_data
     adapters = []
     scapy_by_idx, scapy_by_name = get_scapy_interfaces_info()
 

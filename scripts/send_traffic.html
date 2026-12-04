@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCOUT — واجهة إرسال الترافيك وتقييم النموذج</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      /* Brand Tokens: Mono & Lime */
+      --scout-primary-dark: #18181B;
+      --scout-lime: #A3E635;
+      --scout-tint: #ECFCCB;
+      --scout-dark: #09090B;
+      --scout-dark-surface: #111113;
+
+      /* Light Mode (Default) */
+      --bg-base: #FAFAFA;
+      --bg-surface: #FFFFFF;
+      --bg-secondary: #F4F4F5;
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --border: #E4E4E7;
+      --accent: #65A30D;
+      --accent-bg: #ECFCCB;
+      --btn-primary-bg: #18181B;
+      --btn-primary-color: #FAFAFA;
+      --btn-primary-hover-bg: #27272A;
+
+      /* Semantic */
+      --benign-color: #15803D;
+      --benign-bg: #F0FDF4;
+      --benign-border: #BBF7D0;
+
+      --attack-color: #DC2626;
+      --attack-bg: #FEF2F2;
+      --attack-border: #FECACA;
+
+      --warning-color: #B45309;
+      --warning-bg: #FFFBEB;
+      --warning-border: #FDE68A;
+
+      --info-color: #1D4ED8;
+      --info-bg: #EFF6FF;
+      --info-border: #BFDBFE;
+
+      /* Radii & Typography */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+      --font-sans: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', Consolas, Monaco, monospace;
+      --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.05);
+      --shadow-md: 0 4px 12px rgba(9, 9, 11, 0.06);
+    }
+
+    [data-theme="dark"] {
+      --bg-base: #09090B;
+      --bg-surface: #111113;
+      --bg-secondary: #18181B;
+      --text-primary: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --border: #27272A;
+      --accent: #A3E635;
+      --accent-bg: rgba(163, 230, 53, 0.12);
+      --btn-primary-bg: #A3E635;
+      --btn-primary-color: #09090B;
+      --btn-primary-hover-bg: #B4F04E;
+
+      --benign-color: #4ADE80;
+      --benign-bg: rgba(74, 222, 128, 0.1);
+      --benign-border: rgba(74, 222, 128, 0.28);
+
+      --attack-color: #F87171;
+      --attack-bg: rgba(248, 113, 113, 0.1);
+      --attack-border: rgba(248, 113, 113, 0.28);
+
+      --warning-color: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.1);
+      --warning-border: rgba(251, 191, 36, 0.28);
+
+      --info-color: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.1);
+      --info-border: rgba(96, 165, 250, 0.28);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* Layout */
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: var(--scout-primary-dark);
+      color: var(--scout-lime);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+      border: 1px solid var(--scout-lime);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-subtitle {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dataset-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-full);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .dataset-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--scout-lime);
+      box-shadow: 0 0 0 3px var(--accent-bg);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--scout-lime);
+    }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+      text-align: right;
+      font-family: var(--font-sans);
+      color: var(--text-secondary);
+      position: relative;
+    }
+
+    .step-item:hover:not(:disabled) {
+      border-color: var(--scout-lime);
+    }
+
+    .step-item:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .step-item.active {
+      border-color: var(--scout-lime);
+      background: var(--accent-bg);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .step-item.completed {
+      border-color: var(--benign-border);
+      color: var(--text-primary);
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-full);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .step-item.active .step-num {
+      background: var(--scout-lime);
+      color: var(--scout-dark);
+      border-color: var(--scout-lime);
+    }
+
+    .step-item.completed .step-num {
+      background: var(--benign-bg);
+      color: var(--benign-color);
+      border-color: var(--benign-border);
+    }
+
+    .step-meta {
+      min-width: 0;
+    }
+
+    .step-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .step-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    /* Main Card */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .card-desc {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .step-panel {
+      display: none;
+    }
+
+    .step-panel.active {
+      display: block;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-color);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--btn-primary-hover-bg);
+    }
+
+    .btn-secondary {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--scout-lime);
+    }
+
+    .btn-danger {
+      background: var(--attack-bg);
+      color: var(--attack-color);
+      border-color: var(--attack-border);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(0.96);
+    }
+
+    .btn-lime {
+      background: var(--scout-lime);
+      color: var(--scout-dark);
+      border-color: var(--scout-lime);
+    }
+
+    .btn-lime:hover:not(:disabled) {
+      background: #B4F04E;
+    }
+
+    .panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-full);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-attack {
+      background: var(--attack-bg);
+      color: var(--attack-color);
+      border-color: var(--attack-border);
+    }
+
+    .badge-benign {
+      background: var(--benign-bg);
+      color: var(--benign-color);
+      border-color: var(--benign-border);
+    }
+
+    .badge-mixed {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: var(--scout-lime);
+    }
+
+    .badge-info {
+      background: var(--info-bg);
+      color: var(--info-color);
+      border-color: var(--info-border);
+    }
+
+    .badge-warning {
+      background: var(--warning-bg);
+      color: var(--warning-color);
+      border-color: var(--warning-border);
+    }
+
+    /* Alerts */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .alert-error {
+      background: var(--attack-bg);
+      color: var(--attack-color);
+      border-color: var(--attack-border);
+    }
+
+    .alert-success {
+      background: var(--benign-bg);
+      color: var(--benign-color);
+      border-color: var(--benign-border);
+    }
+
+    .alert-info {
+      background: var(--info-bg);
+      color: var(--info-color);
+      border-color: var(--info-border);
+    }
+
+    .alert-warning {
+      background: var(--warning-bg);
+      color: var(--warning-color);
+      border-color: var(--warning-border);
+    }
+
+    /* Inputs */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 13px;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--scout-lime);
+      box-shadow: 0 0 0 3px var(--accent-bg);
+    }
+
+    /* Step 1: Label Selector */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 7px 12px;
+      border-radius: var(--radius-full);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-color);
+      border-color: var(--btn-primary-bg);
+    }
+
+    .labels-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+
+    .label-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: right;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+    }
+
+    .label-card:hover {
+      border-color: var(--scout-lime);
+    }
+
+    .label-card.selected {
+      border-color: var(--scout-lime);
+      background: var(--accent-bg);
+      box-shadow: 0 0 0 1px var(--scout-lime);
+    }
+
+    .label-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .label-name {
+      font-weight: 700;
+      font-size: 14.5px;
+      word-break: break-word;
+    }
+
+    .label-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Step 2: Mode cards */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .mode-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      cursor: pointer;
+      text-align: right;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .mode-card:hover {
+      border-color: var(--scout-lime);
+    }
+
+    .mode-card.selected {
+      border-color: var(--scout-lime);
+      background: var(--accent-bg);
+      box-shadow: 0 0 0 1px var(--scout-lime);
+    }
+
+    .mode-card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .mode-card-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-chip {
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--scout-lime);
+      color: var(--text-primary);
+    }
+
+    /* Step 3: Summary */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .summary-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+    }
+
+    .summary-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-value {
+      font-size: 14.5px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .preflight-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Step 4: Login */
+    .login-box {
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+    }
+
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrap .input {
+      padding-left: 70px;
+    }
+
+    .toggle-pass-btn {
+      position: absolute;
+      left: 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .auth-user-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--benign-bg);
+      border: 1px solid var(--benign-border);
+      border-radius: var(--radius-md);
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Step 5: Live Stream */
+    .stream-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .stream-status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .pulse-dot.running {
+      background: var(--scout-lime);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(163, 230, 53, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(163, 230, 53, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(163, 230, 53, 0); }
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .submetrics-bar {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 10px 14px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-base);
+    }
+
+    .table-scroll {
+      max-height: 390px;
+      overflow: auto;
+    }
+
+    .table-scroll::-webkit-scrollbar,
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .table-scroll::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-track {
+      background: #141417;
+      border-radius: 999px;
+    }
+
+    .table-scroll::-webkit-scrollbar-thumb,
+    ::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 999px;
+      border: 2px solid #141417;
+    }
+
+    .table-scroll::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a3e635;
+    }
+
+    :root:not([data-theme="dark"]) .table-scroll::-webkit-scrollbar-track,
+    :root:not([data-theme="dark"]) ::-webkit-scrollbar-track {
+      background: #f4f4f5;
+    }
+
+    :root:not([data-theme="dark"]) .table-scroll::-webkit-scrollbar-thumb,
+    :root:not([data-theme="dark"]) ::-webkit-scrollbar-thumb {
+      background: #d4d4d8;
+      border: 2px solid #f4f4f5;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: right;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-secondary);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 38px 16px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 860px) {
+      .stepper {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 520px) {
+      .stepper {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .card {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">SC</div>
+        <div>
+          <div class="brand-title">SCOUT — مُرسل الترافيك المباشر</div>
+          <div class="brand-subtitle">إعادة بث بيانات التدفق (<span class="mono">/api/replay-feature</span>) وتقييم دقة النموذج</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="dataset-pill" id="datasetPill">
+          <span class="dot"></span>
+          <span id="datasetPillText">جاري تحميل مجموعة البيانات...</span>
+        </div>
+        <button type="button" class="theme-btn" id="themeToggleBtn" aria-label="تبديل المظهر">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel">الوضع الداكن</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 5-Step Stepper -->
+    <nav class="stepper" aria-label="خطوات الإرسال">
+      <button type="button" class="step-item active" data-step="1" id="stepper-1">
+        <span class="step-num">1</span>
+        <span class="step-meta">
+          <span class="step-label">الخطوة 1</span>
+          <span class="step-title">اختيار نوع الترافيك</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-step="2" id="stepper-2">
+        <span class="step-num">2</span>
+        <span class="step-meta">
+          <span class="step-label">الخطوة 2</span>
+          <span class="step-title">طريقة الإرسال</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-step="3" id="stepper-3">
+        <span class="step-num">3</span>
+        <span class="step-meta">
+          <span class="step-label">الخطوة 3</span>
+          <span class="step-title">التأكيد وفحص الاتصال</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-step="4" id="stepper-4">
+        <span class="step-num">4</span>
+        <span class="step-meta">
+          <span class="step-label">الخطوة 4</span>
+          <span class="step-title">تسجيل دخول الأدمن</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-step="5" id="stepper-5">
+        <span class="step-num">5</span>
+        <span class="step-meta">
+          <span class="step-label">الخطوة 5</span>
+          <span class="step-title">البث المباشر والنتائج</span>
+        </span>
+      </button>
+    </nav>
+
+    <!-- Main Content Card -->
+    <main class="card">
+      <!-- STEP 1: Select Label -->
+      <section class="step-panel active" id="step-1">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">1. اختيار نوع الترافيك (Select Label)</h1>
+            <p class="card-desc">اختر فئة الترافيك المراد بثها من مجموعة البيانات، أو اختر الوضع المتوازن (MIXED) لخلط جميع الفئات.</p>
+          </div>
+        </div>
+
+        <div id="initErrorBox" class="alert alert-error hidden"></div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <input
+              type="search"
+              id="labelSearchInput"
+              class="input"
+              placeholder="ابحث عن نوع الترافيك (مثال: DDoS, Benign, PortScan)..."
+            />
+          </div>
+          <div class="filter-pills">
+            <button type="button" class="filter-pill active" data-filter="all">الكل</button>
+            <button type="button" class="filter-pill" data-filter="attack">هجوم / Attack</button>
+            <button type="button" class="filter-pill" data-filter="benign">طبيعي / Baseline</button>
+          </div>
+        </div>
+
+        <div id="labelsGrid" class="labels-grid">
+          <div class="empty-state">جاري تحميل قائمة الفئات...</div>
+        </div>
+
+        <div class="panel-footer">
+          <div id="selectedLabelSummary" class="field-hint">لم يتم اختيار نوع ترافيك بعد</div>
+          <button type="button" class="btn btn-primary" id="step1NextBtn" disabled>
+            التالي: طريقة الإرسال ←
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 2: Sending Mode -->
+      <section class="step-panel" id="step-2">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">2. اختيار طريقة الإرسال (Sending Mode)</h1>
+            <p class="card-desc">حدد وضع البث (مستمر أو عدد محدد)، وعنوان خادم الاستقبال والفاصل الزمني بين الطلبات.</p>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button type="button" class="mode-card selected" id="modeContinuousCard" data-mode="continuous">
+            <div class="mode-card-title">بث مستمر (Continuous)</div>
+            <div class="mode-card-desc">إرسال السجلات بشكل متواصل في حلقة حتى تضغط على إيقاف البث.</div>
+          </button>
+
+          <button type="button" class="mode-card" id="modeCountCard" data-mode="count">
+            <div class="mode-card-title">عدد محدد (Specific Count)</div>
+            <div class="mode-card-desc">إرسال عدد معين من السجلات ثم التوقف تلقائياً وعرض الملخص النهائي.</div>
+          </button>
+        </div>
+
+        <div id="countFieldWrap" class="field hidden" style="margin-bottom: 18px; max-width: 340px;">
+          <label for="recordCountInput">عدد السجلات المطلوب إرسالها</label>
+          <input type="number" id="recordCountInput" class="input mono" min="1" step="1" value="100" />
+          <div class="preset-row">
+            <button type="button" class="preset-chip" data-count="25">25</button>
+            <button type="button" class="preset-chip" data-count="50">50</button>
+            <button type="button" class="preset-chip" data-count="100">100</button>
+            <button type="button" class="preset-chip" data-count="500">500</button>
+            <button type="button" class="preset-chip" data-count="1000">1000</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="hostInput">عنوان الخادم المستهدف (Target Host)</label>
+            <input type="text" id="hostInput" class="input mono" value="127.0.0.1" placeholder="127.0.0.1" />
+            <span class="field-hint">عنوان IP أو اسم المضيف لخادم الاستقبال</span>
+          </div>
+
+          <div class="field">
+            <label for="portInput">منفذ الـ API (API Port)</label>
+            <input type="number" id="portInput" class="input mono" value="5000" min="1" max="65535" />
+            <span class="field-hint">المنفذ الافتراضي لواجهة Receiver API هو 5000</span>
+          </div>
+
+          <div class="field">
+            <label for="intervalInput">الفاصل الزمني (Interval - ثانية)</label>
+            <input type="number" id="intervalInput" class="input mono" value="0.5" min="0" step="0.1" />
+            <span class="field-hint">المدة بين كل سجل وآخر (الافتراضي 0.5 ثانية)</span>
+          </div>
+        </div>
+
+        <div id="step2ErrorBox" class="alert alert-error hidden" style="margin-top: 16px;"></div>
+
+        <div class="panel-footer">
+          <button type="button" class="btn btn-secondary" id="step2PrevBtn">→ السابق</button>
+          <button type="button" class="btn btn-primary" id="step2NextBtn">التالي: التأكيد وفحص الاتصال ←</button>
+        </div>
+      </section>
+
+      <!-- STEP 3: Confirmation & Pre-flight Check -->
+      <section class="step-panel" id="step-3">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">3. التأكيد وفحص الاتصال (Pre-flight Check)</h1>
+            <p class="card-desc">راجع ملخص الإعدادات وتحقق من جاهزية خادم الاستقبال عبر نقطة الفحص <span class="mono">/api/health</span>.</p>
+          </div>
+        </div>
+
+        <div class="summary-grid" id="summaryGrid"></div>
+
+        <div class="preflight-box">
+          <div>
+            <div style="font-weight: 700; font-size: 15px; margin-bottom: 3px;">فحص الاتصال بخادم الاستقبال</div>
+            <div class="field-hint">يتحقق من الوصول الشبكي واستجابة <span class="mono">/api/health</span> قبل تسجيل الدخول.</div>
+          </div>
+          <button type="button" class="btn btn-lime" id="preflightBtn">
+            فحص الاتصال الآن
+          </button>
+        </div>
+
+        <div id="preflightResultBox" class="alert hidden" style="margin-top: 16px;"></div>
+
+        <div class="panel-footer">
+          <button type="button" class="btn btn-secondary" id="step3PrevBtn">→ السابق</button>
+          <button type="button" class="btn btn-primary" id="step3NextBtn">التالي: تسجيل دخول الأدمن ←</button>
+        </div>
+      </section>
+
+      <!-- STEP 4: Admin Login -->
+      <section class="step-panel" id="step-4">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">4. تسجيل دخول الأدمن (Admin Login)</h1>
+            <p class="card-desc">سجّل الدخول بحساب المسؤول للحصول على تصريح البث إلى <span class="mono">/api/replay-feature</span>.</p>
+          </div>
+        </div>
+
+        <div class="login-box">
+          <form id="loginForm" novalidate>
+            <div class="field" style="margin-bottom: 14px;">
+              <label for="loginIdentifier">البريد الإلكتروني / رقم الهاتف / اسم المستخدم</label>
+              <input
+                type="text"
+                id="loginIdentifier"
+                class="input"
+                autocomplete="username"
+                placeholder="admin@scout.local أو admin"
+                required
+              />
+            </div>
+
+            <div class="field" style="margin-bottom: 18px;">
+              <label for="loginPassword">كلمة المرور</label>
+              <div class="password-wrap">
+                <input
+                  type="password"
+                  id="loginPassword"
+                  class="input"
+                  autocomplete="current-password"
+                  placeholder="••••••••"
+                  required
+                />
+                <button type="button" class="toggle-pass-btn" id="togglePassBtn">إظهار</button>
+              </div>
+            </div>
+
+            <div id="loginErrorBox" class="alert alert-error hidden"></div>
+
+            <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width: 100%;">
+              تسجيل الدخول
+            </button>
+          </form>
+
+          <div id="authSuccessCard" class="auth-user-card hidden">
+            <div>
+              <div style="font-weight: 700; color: var(--benign-color);">تم تسجيل الدخول بنجاح</div>
+              <div style="font-size: 13px; margin-top: 2px;">
+                المستخدم: <strong id="authUserDisplay"></strong>
+              </div>
+              <div class="field-hint mono" id="authTokenMasked" style="margin-top: 2px;"></div>
+            </div>
+            <span class="badge badge-benign" id="authRoleBadge">ADMIN</span>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button type="button" class="btn btn-secondary" id="step4PrevBtn">→ السابق</button>
+          <button type="button" class="btn btn-primary" id="step4NextBtn" disabled>
+            التالي: البث المباشر والنتائج ←
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 5: Live Stream & Stats -->
+      <section class="step-panel" id="step-5">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">5. البث المباشر والنتائج (Live Stream & Stats)</h1>
+            <p class="card-desc">تحكم في بدء وإيقاف البث، وتابع مؤشرات الأداء ونتائج تنبؤات النموذج لحظة بلحظة.</p>
+          </div>
+        </div>
+
+        <div class="stream-controls">
+          <div class="stream-status-wrap">
+            <span class="pulse-dot" id="streamPulseDot"></span>
+            <span id="streamStatusBadge" class="badge badge-info">جاهز للبدء (Idle)</span>
+            <span class="field-hint" id="streamConfigLabel"></span>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-lime" id="startStreamBtn">▶ بدء البث</button>
+            <button type="button" class="btn btn-lime" id="resumeStreamBtn" style="display:none;">▶ استكمال البث</button>
+            <button type="button" class="btn btn-danger" id="stopStreamBtn" disabled>■ إيقاف البث</button>
+            <button type="button" class="btn btn-secondary" id="backToStep1Btn">إعداد جديد</button>
+          </div>
+        </div>
+
+        <div id="streamErrorBox" class="alert alert-error hidden"></div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">إجمالي المُرسل (Total Sent)</div>
+            <div class="kpi-value" id="kpiSent">0</div>
+            <div class="kpi-sub" id="kpiSentSub">بانتظار البدء</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">نسبة الدقة (Accuracy %)</div>
+            <div class="kpi-value" id="kpiAccuracy">0.0%</div>
+            <div class="kpi-sub" id="kpiMatchedSub">0 متطابق</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">عدم التطابق (Mismatches)</div>
+            <div class="kpi-value" id="kpiMismatches">0</div>
+            <div class="kpi-sub" id="kpiFailedSub">0 أخطاء</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">متوسط زمن الاستجابة (Avg Latency)</div>
+            <div class="kpi-value" id="kpiLatency">0.0 ms</div>
+            <div class="kpi-sub" id="kpiThroughputSub">0.0 req/s</div>
+          </div>
+        </div>
+
+        <div class="submetrics-bar">
+          <span>متوسط الثقة: <strong class="mono" id="subConfidence">0.0%</strong></span>
+          <span>الزمن المنقضي: <strong class="mono" id="subElapsed">0.0s</strong></span>
+          <span>الفئة الحالية: <strong id="subLabel">-</strong></span>
+        </div>
+
+        <!-- Live Results Table -->
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الحقيقة الأرضية (Ground Truth)</th>
+                  <th>توقع النموذج (Prediction)</th>
+                  <th>الثقة (Confidence)</th>
+                  <th>الحالة (Match)</th>
+                  <th>الاستجابة (Latency)</th>
+                </tr>
+              </thead>
+              <tbody id="eventsTableBody">
+                <tr>
+                  <td colspan="6" class="empty-state">اضغط على "بدء البث" لبدء إرسال السجلات وعرض النتائج المباشرة.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button type="button" class="btn btn-secondary" id="step5PrevBtn">→ العودة لتسجيل الدخول</button>
+          <span class="field-hint">يتم تحديث النتائج تلقائياً كل 400 مللي ثانية أثناء البث.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const state = {
+        currentStep: 1,
+        maxVisitedStep: 1,
+        labels: [],
+        dataset: null,
+        selectedLabel: null,
+        filterType: "all",
+        searchQuery: "",
+        mode: "continuous",
+        count: 100,
+        host: "127.0.0.1",
+        apiPort: 5000,
+        interval: 0.5,
+        preflightChecked: false,
+        preflightOk: false,
+        authenticated: false,
+        authInfo: null,
+        streamStatus: "idle",
+        lastEventIndex: 0,
+        pollTimer: null,
+        events: []
+      };
+
+      const MAX_TABLE_ROWS = 200;
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+
+      // Theme management
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+          $("themeIcon").textContent = "☀️";
+          $("themeLabel").textContent = "الوضع الفاتح";
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+          $("themeIcon").textContent = "🌙";
+          $("themeLabel").textContent = "الوضع الداكن";
+        }
+        try {
+          localStorage.setItem("scout_traffic_theme", theme);
+        } catch (_) {}
+      }
+
+      const savedTheme = (() => {
+        try { return localStorage.getItem("scout_traffic_theme"); } catch (_) { return null; }
+      })();
+      applyTheme(savedTheme === "dark" ? "dark" : "light");
+
+      $("themeToggleBtn").addEventListener("click", () => {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        applyTheme(isDark ? "light" : "dark");
+      });
+
+      // Navigation & Stepper
+      function goToStep(step) {
+        if (state.streamStatus === "running" && step !== 5) {
+          return;
+        }
+        if (step < 1 || step > 5) return;
+        state.currentStep = step;
+        if (step > state.maxVisitedStep) {
+          state.maxVisitedStep = step;
+        }
+
+        document.querySelectorAll(".step-panel").forEach((el) => el.classList.remove("active"));
+        $("step-" + step).classList.add("active");
+
+        document.querySelectorAll(".step-item").forEach((btn) => {
+          const s = Number(btn.dataset.step);
+          btn.classList.remove("active", "completed");
+          if (s === step) {
+            btn.classList.add("active");
+          } else if (s < step) {
+            btn.classList.add("completed");
+          }
+          btn.disabled = (state.streamStatus === "running" && s !== 5) || (s > state.maxVisitedStep);
+        });
+
+        if (step === 3) {
+          renderStep3Summary();
+        }
+        if (step === 5) {
+          updateStreamConfigLabel();
+        }
+      }
+
+      document.querySelectorAll(".step-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetStep = Number(btn.dataset.step);
+          if (!btn.disabled && targetStep <= state.maxVisitedStep) {
+            goToStep(targetStep);
+          }
+        });
+      });
+
+      // API helper
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+          ...options
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = { status: "error", error: "استجابة غير صالحة من الخادم" };
+        }
+        if (!res.ok && !data.error) {
+          data.error = `خطأ HTTP ${res.status}`;
+        }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Step 1: Init & Labels
+      async function loadInitData() {
+        $("initErrorBox").classList.add("hidden");
+        try {
+          const { ok, data } = await apiFetch("/api/ui/init");
+          if (!ok || data.status !== "ok") {
+            throw new Error(data.error || "تعذر تحميل بيانات التهيئة");
+          }
+
+          state.labels = Array.isArray(data.labels) ? data.labels : [];
+          state.dataset = data.dataset || {};
+
+          if (data.config) {
+            state.host = data.config.host || "127.0.0.1";
+            state.apiPort = Number(data.config.api_port || 5000);
+            state.interval = Number(data.config.interval ?? 0.5);
+            $("hostInput").value = state.host;
+            $("portInput").value = state.apiPort;
+            $("intervalInput").value = state.interval;
+          }
+
+          const totalRecs = Number(state.dataset.total_records || 0).toLocaleString("en-US");
+          const fname = state.dataset.filename || "test_set.csv";
+          $("datasetPillText").textContent = `${fname} (${totalRecs} سجل)`;
+
+          renderLabels();
+        } catch (err) {
+          $("initErrorBox").textContent = `خطأ في تحميل البيانات: ${err.message}`;
+          $("initErrorBox").classList.remove("hidden");
+          $("datasetPillText").textContent = "تعذر تحميل مجموعة البيانات";
+          $("labelsGrid").innerHTML = `<div class="empty-state">تعذر جلب الفئات. تأكد من تشغيل الخادم وأعد المحاولة.</div>`;
+        }
+      }
+
+      function renderLabels() {
+        const query = state.searchQuery.trim().toLowerCase();
+        const filtered = state.labels.filter((item) => {
+          const matchesFilter =
+            state.filterType === "all" ||
+            (state.filterType === "attack" && item.is_attack) ||
+            (state.filterType === "benign" && !item.is_attack && !item.is_mixed);
+          if (!matchesFilter) return false;
+          if (!query) return true;
+          const haystack = `${item.label || ""} ${item.display_name || ""}`.toLowerCase();
+          return haystack.includes(query);
+        });
+
+        if (filtered.length === 0) {
+          $("labelsGrid").innerHTML = `<div class="empty-state">لا توجد فئات مطابقة لبحثك.</div>`;
+          return;
+        }
+
+        $("labelsGrid").innerHTML = filtered
+          .map((item) => {
+            const isSelected = state.selectedLabel && state.selectedLabel.label === item.label;
+            let badgeHtml = "";
+            if (item.is_mixed) {
+              badgeHtml = `<span class="badge badge-mixed">متوازن / MIXED</span>`;
+            } else if (item.is_attack) {
+              badgeHtml = `<span class="badge badge-attack">هجوم / Attack</span>`;
+            } else {
+              badgeHtml = `<span class="badge badge-benign">طبيعي / Baseline</span>`;
+            }
+
+            const title = item.display_name || item.label;
+            const countText = Number(item.count || 0).toLocaleString("en-US");
+
+            return `
+              <button type="button" class="label-card ${isSelected ? "selected" : ""}" data-label="${escapeHtml(item.label)}">
+                <div class="label-card-top">
+                  <span class="label-name">${escapeHtml(title)}</span>
+                  ${badgeHtml}
+                </div>
+                <div class="label-card-bottom">
+                  <span>عدد السجلات</span>
+                  <strong class="mono">${countText}</strong>
+                </div>
+              </button>
+            `;
+          })
+          .join("");
+
+        $("labelsGrid").querySelectorAll(".label-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            const lbl = card.dataset.label;
+            state.selectedLabel = state.labels.find((x) => x.label === lbl) || null;
+            renderLabels();
+            if (state.selectedLabel) {
+              $("selectedLabelSummary").innerHTML =
+                `المختار: <strong>${escapeHtml(state.selectedLabel.display_name || state.selectedLabel.label)}</strong> (${Number(state.selectedLabel.count || 0).toLocaleString("en-US")} سجل)`;
+              $("step1NextBtn").disabled = false;
+            }
+          });
+        });
+      }
+
+      $("labelSearchInput").addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        renderLabels();
+      });
+
+      document.querySelectorAll(".filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          state.filterType = pill.dataset.filter;
+          renderLabels();
+        });
+      });
+
+      $("step1NextBtn").addEventListener("click", () => {
+        if (state.selectedLabel) goToStep(2);
+      });
+
+      // Step 2: Sending Mode
+      function setMode(mode) {
+        state.mode = mode;
+        $("modeContinuousCard").classList.toggle("selected", mode === "continuous");
+        $("modeCountCard").classList.toggle("selected", mode === "count");
+        $("countFieldWrap").classList.toggle("hidden", mode !== "count");
+      }
+
+      $("modeContinuousCard").addEventListener("click", () => setMode("continuous"));
+      $("modeCountCard").addEventListener("click", () => setMode("count"));
+
+      document.querySelectorAll(".preset-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          $("recordCountInput").value = chip.dataset.count;
+        });
+      });
+
+      $("step2PrevBtn").addEventListener("click", () => goToStep(1));
+      $("step2NextBtn").addEventListener("click", () => {
+        const errBox = $("step2ErrorBox");
+        errBox.classList.add("hidden");
+
+        const host = $("hostInput").value.trim();
+        const port = Number($("portInput").value);
+        const interval = Number($("intervalInput").value);
+        const count = Number($("recordCountInput").value);
+
+        if (!host) {
+          errBox.textContent = "يرجى إدخال عنوان الخادم المستهدف.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          errBox.textContent = "يرجى إدخال رقم منفذ صحيح بين 1 و 65535.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (Number.isNaN(interval) || interval < 0) {
+          errBox.textContent = "الفاصل الزمني يجب أن يكون 0 أو أكبر.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (state.mode === "count" && (!Number.isInteger(count) || count < 1)) {
+          errBox.textContent = "يرجى إدخال عدد سجلات صحيح (1 فأكثر).";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        state.host = host;
+        state.apiPort = port;
+        state.interval = interval;
+        state.count = count;
+        if (state.quickReconfigure && state.authenticated && state.preflightOk) {
+          state.quickReconfigure = false;
+          goToStep(5);
+          $("startStreamBtn").click();
+          return;
+        }
+        goToStep(3);
+      });
+
+      // Step 3: Confirmation & Pre-flight
+      function renderStep3Summary() {
+        const lbl = state.selectedLabel;
+        const lblText = lbl ? (lbl.display_name || lbl.label) : "-";
+        const modeText =
+          state.mode === "continuous"
+            ? "بث مستمر (Continuous)"
+            : `عدد محدد (${state.count.toLocaleString("en-US")} سجل)`;
+
+        $("summaryGrid").innerHTML = `
+          <div class="summary-item">
+            <div class="summary-label">نوع الترافيك المختار</div>
+            <div class="summary-value">${escapeHtml(lblText)}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">طريقة الإرسال</div>
+            <div class="summary-value">${escapeHtml(modeText)}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">خادم الاستقبال (Receiver API)</div>
+            <div class="summary-value mono">${escapeHtml(state.host)}:${state.apiPort}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">الفاصل الزمني</div>
+            <div class="summary-value mono">${state.interval}s</div>
+          </div>
+        `;
+      }
+
+      $("preflightBtn").addEventListener("click", async () => {
+        const btn = $("preflightBtn");
+        const box = $("preflightResultBox");
+        btn.disabled = true;
+        btn.textContent = "جاري الفحص...";
+        box.classList.add("hidden");
+        box.classList.remove("alert-success", "alert-error");
+
+        try {
+          const { data } = await apiFetch("/api/ui/preflight", {
+            method: "POST",
+            body: JSON.stringify({ host: state.host, api_port: state.apiPort })
+          });
+          state.preflightChecked = true;
+          state.preflightOk = Boolean(data.reachable);
+
+          if (data.reachable) {
+            box.classList.add("alert-success");
+            box.innerHTML = `✓ تم الاتصال بنجاح بالخادم <span class="mono">${escapeHtml(data.resolved_ip || state.host)}:${state.apiPort}</span> — نقطة الفحص <span class="mono">/api/health</span> تستجيب.`;
+          } else {
+            box.classList.add("alert-error");
+            box.innerHTML = `✗ تعذر الاتصال بالخادم <span class="mono">${escapeHtml(state.host)}:${state.apiPort}</span>: ${escapeHtml(data.error || "الخادم غير متاح")}`;
+          }
+          box.classList.remove("hidden");
+        } catch (err) {
+          box.classList.add("alert-error");
+          box.textContent = `✗ خطأ أثناء فحص الاتصال: ${err.message}`;
+          box.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "إعادة فحص الاتصال";
+        }
+      });
+
+      $("step3PrevBtn").addEventListener("click", () => goToStep(2));
+      $("step3NextBtn").addEventListener("click", () => goToStep(4));
+
+      // Step 4: Admin Login
+      $("togglePassBtn").addEventListener("click", () => {
+        const inp = $("loginPassword");
+        const isPass = inp.type === "password";
+        inp.type = isPass ? "text" : "password";
+        $("togglePassBtn").textContent = isPass ? "إخفاء" : "إظهار";
+      });
+
+      $("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("loginErrorBox");
+        errBox.classList.add("hidden");
+
+        const identifier = $("loginIdentifier").value.trim();
+        const password = $("loginPassword").value;
+
+        if (!identifier) {
+          errBox.textContent = "يرجى إدخال البريد الإلكتروني أو رقم الهاتف أو اسم المستخدم.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (!password) {
+          errBox.textContent = "يرجى إدخال كلمة المرور.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const btn = $("loginSubmitBtn");
+        btn.disabled = true;
+        btn.textContent = "جاري التحقق...";
+
+        try {
+          const { ok, data } = await apiFetch("/api/ui/login", {
+            method: "POST",
+            body: JSON.stringify({
+              host: state.host,
+              api_port: state.apiPort,
+              identifier,
+              password
+            })
+          });
+
+          if (!ok || !data.authenticated) {
+            state.authenticated = false;
+            $("authSuccessCard").classList.add("hidden");
+            $("step4NextBtn").disabled = true;
+            errBox.textContent = data.error || "فشل تسجيل الدخول. تحقق من البيانات وحاول مرة أخرى.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+
+          state.authenticated = true;
+          state.authInfo = data;
+          $("authUserDisplay").textContent = data.display_user || identifier;
+          $("authRoleBadge").textContent = String(data.role || "admin").toUpperCase();
+          $("authTokenMasked").textContent = data.token_masked ? `Token: ${data.token_masked}` : "";
+          $("authSuccessCard").classList.remove("hidden");
+          $("step4NextBtn").disabled = false;
+        } catch (err) {
+          errBox.textContent = `تعذر الاتصال بخدمة المصادقة: ${err.message}`;
+          errBox.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "تسجيل الدخول";
+        }
+      });
+
+      $("step4PrevBtn").addEventListener("click", () => goToStep(3));
+      $("step4NextBtn").addEventListener("click", () => {
+        if (state.authenticated) goToStep(5);
+      });
+
+      // Step 5: Live Stream & Stats
+      function updateStreamConfigLabel() {
+        const lbl = state.selectedLabel ? (state.selectedLabel.display_name || state.selectedLabel.label) : "-";
+        const modeTxt = state.mode === "continuous" ? "مستمر" : `${state.count} سجل`;
+        $("streamConfigLabel").textContent = `${lbl} • ${modeTxt} • ${state.host}:${state.apiPort}`;
+        $("subLabel").textContent = lbl;
+      }
+
+      function setStreamUiStatus(status, sentCount = null, requestedCount = null) {
+        state.streamStatus = status;
+        const dot = $("streamPulseDot");
+        const badge = $("streamStatusBadge");
+        const resumeBtn = $("resumeStreamBtn");
+        dot.classList.remove("running");
+        badge.className = "badge";
+
+        const canResume =
+          status === "stopped" &&
+          (state.mode === "continuous" ||
+            (requestedCount != null && sentCount != null && Number(sentCount) < Number(requestedCount)));
+        if (resumeBtn) {
+          resumeBtn.style.display = canResume ? "inline-flex" : "none";
+          resumeBtn.disabled = !canResume;
+        }
+
+        if (status === "running") {
+          dot.classList.add("running");
+          badge.classList.add("badge-mixed");
+          badge.textContent = "جاري البث المباشر (Running)";
+          $("startStreamBtn").disabled = true;
+          $("stopStreamBtn").disabled = false;
+          $("step5PrevBtn").disabled = true;
+          $("backToStep1Btn").disabled = true;
+        } else if (status === "completed") {
+          badge.classList.add("badge-benign");
+          badge.textContent = "اكتمل البث (Completed)";
+          $("startStreamBtn").disabled = false;
+          $("stopStreamBtn").disabled = true;
+          $("step5PrevBtn").disabled = false;
+          $("backToStep1Btn").disabled = false;
+        } else if (status === "stopped") {
+          badge.classList.add("badge-warning");
+          badge.textContent = "تم الإيقاف (Stopped)";
+          $("startStreamBtn").disabled = false;
+          $("stopStreamBtn").disabled = true;
+          $("step5PrevBtn").disabled = false;
+          $("backToStep1Btn").disabled = false;
+        } else if (status === "error") {
+          badge.classList.add("badge-attack");
+          badge.textContent = "حدث خطأ (Error)";
+          $("startStreamBtn").disabled = false;
+          $("stopStreamBtn").disabled = true;
+          $("step5PrevBtn").disabled = false;
+          $("backToStep1Btn").disabled = false;
+        } else {
+          badge.classList.add("badge-info");
+          badge.textContent = "جاهز للبدء (Idle)";
+          $("startStreamBtn").disabled = false;
+          $("stopStreamBtn").disabled = true;
+          $("step5PrevBtn").disabled = false;
+          $("backToStep1Btn").disabled = false;
+        }
+
+        document.querySelectorAll(".step-item").forEach((btn) => {
+          const s = Number(btn.dataset.step);
+          btn.disabled = (status === "running" && s !== 5) || (s > state.maxVisitedStep);
+        });
+      }
+
+      function renderStats(stats, requestedCount) {
+        if (!stats) return;
+        const sent = Number(stats.sent || 0);
+        const matched = Number(stats.matched || 0);
+        const mismatched = Number(stats.mismatched || 0);
+        const failed = Number(stats.failed || 0);
+        const accuracy = Number(stats.accuracy || 0);
+        const latency = Number(stats.avg_latency_ms || 0);
+        const confidence = Number(stats.avg_confidence || 0);
+        const elapsed = Number(stats.elapsed_seconds || 0);
+        const throughput = Number(stats.throughput || 0);
+
+        $("kpiSent").textContent = sent.toLocaleString("en-US");
+        $("kpiSentSub").textContent = requestedCount
+          ? `من أصل ${Number(requestedCount).toLocaleString("en-US")} سجل`
+          : "وضع البث المستمر";
+        $("kpiAccuracy").textContent = `${accuracy.toFixed(1)}%`;
+        $("kpiMatchedSub").textContent = `${matched.toLocaleString("en-US")} متطابق`;
+        $("kpiMismatches").textContent = mismatched.toLocaleString("en-US");
+        $("kpiFailedSub").textContent = `${failed.toLocaleString("en-US")} فشل طلب`;
+        $("kpiLatency").textContent = `${latency.toFixed(1)} ms`;
+        $("kpiThroughputSub").textContent = `${throughput.toFixed(2)} req/s`;
+
+        $("subConfidence").textContent = `${(confidence * (confidence <= 1 ? 100 : 1)).toFixed(1)}%`;
+        $("subElapsed").textContent = `${elapsed.toFixed(1)}s`;
+      }
+
+      function renderEventsTable() {
+        const tbody = $("eventsTableBody");
+        if (state.events.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state">لا توجد أحداث مسجلة حتى الآن.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = state.events
+          .map((ev) => {
+            const confRaw = Number(ev.confidence || 0);
+            const confPct = confRaw <= 1 ? confRaw * 100 : confRaw;
+            const lat = ev.latency_ms != null ? `${Number(ev.latency_ms).toFixed(1)} ms` : "-";
+            let statusBadge = "";
+            if (ev.error) {
+              statusBadge = `<span class="badge badge-warning" title="${escapeHtml(ev.error)}">خطأ</span>`;
+            } else if (ev.match) {
+              statusBadge = `<span class="badge badge-benign">✓ تطابق</span>`;
+            } else {
+              statusBadge = `<span class="badge badge-attack">✗ عدم تطابق</span>`;
+            }
+
+            return `
+              <tr>
+                <td class="mono">${ev.index}</td>
+                <td>${escapeHtml(ev.ground_truth || "-")}</td>
+                <td>${escapeHtml(ev.prediction || "-")}</td>
+                <td class="mono">${ev.error ? "-" : confPct.toFixed(1) + "%"}</td>
+                <td>${statusBadge}</td>
+                <td class="mono">${lat}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      async function pollStreamStatus() {
+        try {
+          const { ok, data } = await apiFetch(`/api/ui/stream/status?since=${state.lastEventIndex}`);
+          if (!ok || data.status !== "ok") return;
+
+          if (Array.isArray(data.events) && data.events.length > 0) {
+            // Prepend newest events to top
+            const newestFirst = [...data.events].reverse();
+            state.events = [...newestFirst, ...state.events].slice(0, MAX_TABLE_ROWS);
+            state.lastEventIndex = data.last_index || data.events[data.events.length - 1].index;
+            renderEventsTable();
+          }
+
+          renderStats(data.stats, data.requested_count);
+
+          if (data.error_message) {
+            $("streamErrorBox").textContent = data.error_message;
+            $("streamErrorBox").classList.remove("hidden");
+          }
+
+          setStreamUiStatus(
+            data.stream_status || "idle",
+            data.stats ? data.stats.sent : null,
+            data.requested_count
+          );
+
+          if (data.stream_status !== "running") {
+            stopPolling();
+          }
+        } catch (_) {
+          // Ignore transient polling error
+        }
+      }
+
+      function startPolling() {
+        stopPolling();
+        state.pollTimer = setInterval(pollStreamStatus, 400);
+      }
+
+      function stopPolling() {
+        if (state.pollTimer) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+      }
+
+      $("startStreamBtn").addEventListener("click", async () => {
+        if (!state.selectedLabel) return;
+        $("streamErrorBox").classList.add("hidden");
+        state.events = [];
+        state.lastEventIndex = 0;
+        renderEventsTable();
+
+        const payload = {
+          label: state.selectedLabel.label,
+          mode: state.mode,
+          interval: state.interval,
+          host: state.host,
+          api_port: state.apiPort
+        };
+        if (state.mode === "count") {
+          payload.count = state.count;
+        }
+
+        try {
+          const { ok, data } = await apiFetch("/api/ui/stream/start", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (!ok || data.status !== "ok") {
+            $("streamErrorBox").textContent = data.error || "تعذر بدء البث.";
+            $("streamErrorBox").classList.remove("hidden");
+            return;
+          }
+          setStreamUiStatus("running");
+          startPolling();
+          pollStreamStatus();
+        } catch (err) {
+          $("streamErrorBox").textContent = `خطأ في بدء البث: ${err.message}`;
+          $("streamErrorBox").classList.remove("hidden");
+        }
+      });
+
+      $("resumeStreamBtn").addEventListener("click", async () => {
+        $("streamErrorBox").classList.add("hidden");
+        try {
+          const { ok, data } = await apiFetch("/api/ui/stream/resume", {
+            method: "POST",
+            body: "{}"
+          });
+          if (!ok || data.status !== "ok") {
+            $("streamErrorBox").textContent = data.error || "تعذر استكمال البث.";
+            $("streamErrorBox").classList.remove("hidden");
+            return;
+          }
+          setStreamUiStatus("running");
+          startPolling();
+          pollStreamStatus();
+        } catch (err) {
+          $("streamErrorBox").textContent = `خطأ في استكمال البث: ${err.message}`;
+          $("streamErrorBox").classList.remove("hidden");
+        }
+      });
+
+      $("stopStreamBtn").addEventListener("click", async () => {
+        try {
+          await apiFetch("/api/ui/stream/stop", { method: "POST", body: "{}" });
+          await pollStreamStatus();
+          stopPolling();
+        } catch (err) {
+          $("streamErrorBox").textContent = `تعذر إيقاف البث: ${err.message}`;
+          $("streamErrorBox").classList.remove("hidden");
+        }
+      });
+
+      $("step5PrevBtn").addEventListener("click", () => goToStep(4));
+      $("backToStep1Btn").addEventListener("click", () => {
+        if (state.authenticated && state.preflightOk) {
+          state.quickReconfigure = true;
+        }
+        goToStep(1);
+      });
+
+      // Initialize
+      loadInitData();
+    })();
+  </script>
+</body>
+</html>
