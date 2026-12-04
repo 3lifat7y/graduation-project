@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/images/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png" />
 
-  <!-- Anti-Flash Synchronous Theme Initializer -->
+  <!-- Anti-Flash Synchronous Theme & Language Initializer -->
   <script>
     (function() {
       try {
@@ -24,30 +24,40 @@
         document.documentElement.setAttribute('data-theme', activeTheme);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', activeTheme === 'dark' ? '#09090B' : '#FAFAFA');
+        var savedLang = localStorage.getItem('scout_lang');
+        var activeLang = (savedLang === 'ar' || savedLang === 'en') ? savedLang : 'en';
+        document.documentElement.setAttribute('lang', activeLang);
+        document.documentElement.setAttribute('dir', activeLang === 'ar' ? 'rtl' : 'ltr');
+        document.documentElement.setAttribute('data-lang', activeLang);
       } catch (e) {}
     })();
   </script>
   <title>SCOUT — Create Account | Threat Defense & Telemetry</title>
 
-  <!-- Google Fonts: Plus Jakarta Sans (Headings), Inter (Body), JetBrains Mono (Telemetry) -->
+  <!-- Google Fonts: IBM Plex Sans Arabic (Unified UI) & JetBrains Mono (Code/IP/MAC) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SCOUT Design System -->
   <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/i18n.js"></script>
 </head>
-<body class="auth-page register-page">
+<body class="auth-page register-page" data-i18n-page-title="auth.register.pageTitle">
   <!-- Top Navigation Bar -->
   <header class="auth-top-nav" role="banner">
-    <!-- Top-left: Theme Toggle -->
+    <!-- Top-left: Theme Toggle & Language Switcher -->
     <div class="auth-nav-left">
       <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="Toggle Dark and Light Mode" title="Toggle Theme">
         <i class="fas fa-moon" id="themeToggleIcon"></i>
-        <span class="theme-toggle-text" id="themeToggleText">Dark Mode</span>
+        <span class="theme-toggle-text" id="themeToggleText" data-i18n="common.darkMode">Dark Mode</span>
+      </button>
+      <button class="lang-switcher-btn" id="langSwitcherBtn" type="button" aria-label="Switch language to Arabic" title="Switch language to Arabic">
+        <i class="fas fa-globe" aria-hidden="true"></i>
+        <span class="lang-switcher-text">العربية</span>
       </button>
     </div>
 
@@ -61,9 +71,9 @@
 
     <!-- Top-right: Home Page Button -->
     <div class="auth-nav-right">
-      <a href="/?public=1" class="auth-nav-home-btn" id="homePageBtn" title="Return to public SCOUT Homepage">
+      <a href="/?public=1" class="auth-nav-home-btn" id="homePageBtn" data-i18n-title="common.homePage" title="Return to public SCOUT Homepage">
         <i class="fas fa-house"></i>
-        <span>Home Page</span>
+        <span data-i18n="common.homePage">Home Page</span>
       </a>
     </div>
   </header>
@@ -77,17 +87,17 @@
           <div class="auth-badge-icon">
             <i class="fas fa-user-shield"></i>
           </div>
-          <h1 class="auth-title">Create SCOUT Account</h1>
-          <p class="auth-subtitle">Autonomous Real-Time Threat Telemetry &amp; Cybersecurity Defense</p>
+          <h1 class="auth-title" data-i18n="auth.register.title">Create SCOUT Account</h1>
+          <p class="auth-subtitle" data-i18n="auth.register.subtitle">Autonomous Real-Time Threat Telemetry &amp; Cybersecurity Defense</p>
         </div>
 
         <!-- Session Notice Banner (Visible if user already has an active session) -->
         <div class="auth-session-banner" id="authSessionBanner" style="display: none;">
           <div class="auth-session-info">
             <i class="fas fa-circle-check auth-session-icon"></i>
-            <span id="authSessionText">You are currently signed in.</span>
+            <span id="authSessionText" data-i18n="auth.session.signedIn">You are currently signed in.</span>
           </div>
-          <a href="/?view=dashboard" class="auth-session-link" id="authSessionLink">Go to Workspace &rarr;</a>
+          <a href="/?view=dashboard" class="auth-session-link" id="authSessionLink" data-i18n="auth.session.goToWorkspace">Go to Workspace</a>
         </div>
 
         <!-- Alert Banner (Feedback for errors and success) -->
@@ -99,7 +109,7 @@
         <!-- Standalone Register Form -->
         <form class="auth-form" id="registerForm" novalidate autocomplete="on">
           <div class="auth-form-group">
-            <label for="regFullName" class="auth-label">Full Name</label>
+            <label for="regFullName" class="auth-label" data-i18n="auth.register.fullNameLabel">Full Name</label>
             <div class="auth-input-wrap">
               <i class="fas fa-user auth-input-icon" aria-hidden="true"></i>
               <input
@@ -108,6 +118,7 @@
                 name="full_name"
                 class="auth-input"
                 placeholder="e.g. Jane Doe"
+                data-i18n-placeholder="auth.register.fullNamePlaceholder"
                 autocomplete="name"
                 required
                 autofocus
@@ -118,7 +129,7 @@
 
           <div class="auth-form-row">
             <div class="auth-form-group">
-              <label for="regEmail" class="auth-label">Email Address</label>
+              <label for="regEmail" class="auth-label" data-i18n="auth.register.emailLabel">Email Address</label>
               <div class="auth-input-wrap">
                 <i class="fas fa-envelope auth-input-icon" aria-hidden="true"></i>
                 <input
@@ -127,6 +138,7 @@
                   name="email"
                   class="auth-input"
                   placeholder="analyst@domain.com"
+                  data-i18n-placeholder="auth.register.emailPlaceholder"
                   autocomplete="email"
                   required
                   spellcheck="false"
@@ -136,7 +148,7 @@
             </div>
 
             <div class="auth-form-group">
-              <label for="regPhone" class="auth-label">Phone Number</label>
+              <label for="regPhone" class="auth-label" data-i18n="auth.register.phoneLabel">Phone Number</label>
               <div class="auth-input-wrap">
                 <i class="fas fa-phone auth-input-icon" aria-hidden="true"></i>
                 <input
@@ -145,6 +157,7 @@
                   name="phone_number"
                   class="auth-input"
                   placeholder="+1 (555) 123-4567 or 01001234567"
+                  data-i18n-placeholder="auth.register.phonePlaceholder"
                   autocomplete="tel"
                   required
                 />
@@ -155,7 +168,7 @@
 
           <div class="auth-form-row">
             <div class="auth-form-group">
-              <label for="regPassword" class="auth-label">Password</label>
+              <label for="regPassword" class="auth-label" data-i18n="auth.register.passwordLabel">Password</label>
               <div class="auth-input-wrap">
                 <i class="fas fa-lock auth-input-icon" aria-hidden="true"></i>
                 <input
@@ -164,10 +177,11 @@
                   name="password"
                   class="auth-input"
                   placeholder="Enter 8-digit password (0-9)"
+                  data-i18n-placeholder="auth.register.passwordPlaceholder"
                   autocomplete="new-password"
                   required
                 />
-                <button type="button" class="auth-toggle-pwd" id="toggleRegPwd" title="Show/Hide Password" aria-label="Toggle password visibility">
+                <button type="button" class="auth-toggle-pwd" id="toggleRegPwd" data-i18n-title="auth.login.showPassword" data-i18n-aria="auth.login.showPassword" title="Show/Hide Password" aria-label="Toggle password visibility">
                   <i class="fas fa-eye" id="toggleRegPwdIcon"></i>
                 </button>
               </div>
@@ -175,7 +189,7 @@
             </div>
 
             <div class="auth-form-group">
-              <label for="regConfirmPassword" class="auth-label">Confirm Password</label>
+              <label for="regConfirmPassword" class="auth-label" data-i18n="auth.register.confirmPasswordLabel">Confirm Password</label>
               <div class="auth-input-wrap">
                 <i class="fas fa-shield auth-input-icon" aria-hidden="true"></i>
                 <input
@@ -184,6 +198,7 @@
                   name="confirm_password"
                   class="auth-input"
                   placeholder="Re-enter 8-digit password"
+                  data-i18n-placeholder="auth.register.confirmPasswordPlaceholder"
                   autocomplete="new-password"
                   required
                 />
@@ -197,17 +212,17 @@
           <div class="auth-pwd-guidance" id="pwdGuidance">
             <div class="guidance-item" id="pwdRuleLength">
               <i class="fas fa-circle-dot guidance-icon"></i>
-              <span>Exactly 8 digits</span>
+              <span data-i18n="auth.register.ruleLength">Exactly 8 digits</span>
             </div>
             <div class="guidance-item" id="pwdRuleDigits">
               <i class="fas fa-circle-dot guidance-icon"></i>
-              <span>Numbers only (0–9)</span>
+              <span data-i18n="auth.register.ruleDigits">Numbers only (0–9)</span>
             </div>
           </div>
 
           <button type="submit" class="btn-auth-primary" id="registerSubmitBtn">
             <span class="auth-btn-spinner" id="registerSpinner" style="display: none;"><i class="fas fa-circle-notch fa-spin"></i></span>
-            <span class="auth-btn-text" id="registerBtnText">Create Account</span>
+            <span class="auth-btn-text" id="registerBtnText" data-i18n="auth.register.submitBtn">Create Account</span>
             <i class="fas fa-shield-halved auth-btn-icon" id="registerBtnIcon"></i>
           </button>
         </form>
@@ -215,15 +230,15 @@
         <!-- Card Footer Prompt -->
         <div class="auth-card-footer">
           <p class="auth-switch-text">
-            Already have an account?
-            <a href="/login" class="auth-switch-link" id="linkToLogin">Sign In</a>
+            <span data-i18n="auth.register.hasAccount">Already have an account?</span>
+            <a href="/login" class="auth-switch-link" id="linkToLogin" data-i18n="auth.register.signInLink">Sign In</a>
           </p>
         </div>
       </div>
 
       <!-- Security Meta Footer -->
       <footer class="auth-page-meta">
-        <p><i class="fas fa-lock"></i> End-to-end encrypted session &bull; Enterprise role governance</p>
+        <p><i class="fas fa-lock"></i> <span data-i18n="auth.register.footerMeta">End-to-end encrypted session &bull; Enterprise role governance</span></p>
       </footer>
     </div>
   </main>

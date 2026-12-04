@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/images/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png" />
 
-  <!-- Anti-Flash Synchronous Theme Initializer -->
+  <!-- Anti-Flash Synchronous Theme & Language Initializer -->
   <script>
     (function() {
       try {
@@ -24,23 +24,31 @@
         document.documentElement.setAttribute('data-theme', activeTheme);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', activeTheme === 'dark' ? '#09090B' : '#FAFAFA');
+        var savedLang = localStorage.getItem('scout_lang');
+        var activeLang = (savedLang === 'ar' || savedLang === 'en') ? savedLang : 'en';
+        document.documentElement.setAttribute('lang', activeLang);
+        document.documentElement.setAttribute('dir', activeLang === 'ar' ? 'rtl' : 'ltr');
+        document.documentElement.setAttribute('data-lang', activeLang);
       } catch (e) {}
     })();
   </script>
   <title>SCOUT — Local Network Discovery & Asset Inventory</title>
 
-  <!-- Google Fonts: Plus Jakarta Sans (Headings), Inter (Body), JetBrains Mono (Telemetry) -->
+  <!-- Google Fonts: IBM Plex Sans Arabic (Unified UI) & JetBrains Mono (Code/IP/MAC) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SCOUT Design System -->
   <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/i18n.js"></script>
+  <script src="/static/i18n-locales.js"></script>
+  <script src="/static/i18n-phrases.js"></script>
 </head>
-<body class="app-layout network-discovery-page sidebar-collapsed">
+<body class="app-layout network-discovery-page sidebar-collapsed" data-i18n-page-title="nd.pageTitle">
   <!-- Sidebar Backdrop (for Mobile Drawer) -->
   <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
@@ -66,95 +74,95 @@
     <nav class="sidebar-nav" id="mainNav" role="navigation">
       <!-- Admin Navigation Group (Rendered when Authenticated as Admin) -->
       <div class="sidebar-nav-group" id="sidebarAdminNavGroup" style="display:none;">
-        <div class="sidebar-section-label">ADMIN DASHBOARD</div>
-        <a href="/?view=admin" class="sidebar-nav-item admin-nav-item" data-nav="admin" data-tooltip="Admin Dashboard">
+        <div class="sidebar-section-label" data-i18n="nav.adminDashboardSection">ADMIN DASHBOARD</div>
+        <a href="/?view=admin" class="sidebar-nav-item admin-nav-item" data-nav="admin" data-tooltip="Admin Dashboard" data-i18n-tooltip="nav.adminConsole">
           <i class="fas fa-gauge-high nav-icon"></i>
-          <span class="nav-text">Platform Overview</span>
+          <span class="nav-text" data-i18n="nav.platformOverview">Platform Overview</span>
         </a>
 
-        <div class="sidebar-section-label">PLATFORM MANAGEMENT</div>
-        <a href="/?view=admin-users" class="sidebar-nav-item admin-nav-item" data-nav="admin-users" data-tooltip="User Management">
+        <div class="sidebar-section-label" data-i18n="nav.platformManagement">PLATFORM MANAGEMENT</div>
+        <a href="/?view=admin-users" class="sidebar-nav-item admin-nav-item" data-nav="admin-users" data-tooltip="User Management" data-i18n-tooltip="nav.userManagement">
           <i class="fas fa-users-gear nav-icon"></i>
-          <span class="nav-text">Users</span>
+          <span class="nav-text" data-i18n="nav.users">Users</span>
         </a>
-        <a href="/?view=admin-plans" class="sidebar-nav-item admin-nav-item" data-nav="admin-plans" data-tooltip="Subscription Plans">
+        <a href="/?view=admin-plans" class="sidebar-nav-item admin-nav-item" data-nav="admin-plans" data-tooltip="Subscription Plans" data-i18n-tooltip="nav.subscriptionPlans">
           <i class="fas fa-gem nav-icon"></i>
-          <span class="nav-text">Subscription Plans</span>
+          <span class="nav-text" data-i18n="nav.subscriptionPlans">Subscription Plans</span>
         </a>
-        <a href="/?view=admin-subs" class="sidebar-nav-item admin-nav-item" data-nav="admin-subs" data-tooltip="Subscriptions Registry">
+        <a href="/?view=admin-subs" class="sidebar-nav-item admin-nav-item" data-nav="admin-subs" data-tooltip="Subscriptions Registry" data-i18n-tooltip="nav.subscriptionsRegistry">
           <i class="fas fa-id-card nav-icon"></i>
-          <span class="nav-text">Subscriptions</span>
+          <span class="nav-text" data-i18n="nav.subscriptions">Subscriptions</span>
         </a>
-        <a href="/?view=admin-payments" class="sidebar-nav-item admin-nav-item" data-nav="admin-payments" data-tooltip="Payment Methods & Accounts">
+        <a href="/?view=admin-payments" class="sidebar-nav-item admin-nav-item" data-nav="admin-payments" data-tooltip="Payment Methods & Accounts" data-i18n-tooltip="nav.paymentMethodsTooltip">
           <i class="fas fa-wallet nav-icon"></i>
-          <span class="nav-text">Payment Methods</span>
+          <span class="nav-text" data-i18n="nav.paymentMethods">Payment Methods</span>
         </a>
-        <a href="/?view=admin-requests" class="sidebar-nav-item admin-nav-item" data-nav="admin-requests" data-tooltip="Pending Requests & Approvals">
+        <a href="/?view=admin-requests" class="sidebar-nav-item admin-nav-item" data-nav="admin-requests" data-tooltip="Pending Requests & Approvals" data-i18n-tooltip="nav.pendingRequestsTooltip">
           <span class="nav-icon-wrapper">
             <i class="fas fa-user-clock nav-icon"></i>
             <span class="sidebar-notification-dot" id="sidebarRequestsDot" style="display:none;" aria-label="Pending subscription requests indicator"></span>
           </span>
-          <span class="nav-text">Pending Requests</span>
+          <span class="nav-text" data-i18n="nav.pendingRequests">Pending Requests</span>
         </a>
 
-        <div class="sidebar-section-label">GOVERNANCE & SECURITY</div>
-        <a href="/?view=admin-audit" class="sidebar-nav-item admin-nav-item" data-nav="admin-audit" data-tooltip="Subscription Audit Logs">
+        <div class="sidebar-section-label" data-i18n="nav.governanceSecurity">GOVERNANCE & SECURITY</div>
+        <a href="/?view=admin-audit" class="sidebar-nav-item admin-nav-item" data-nav="admin-audit" data-tooltip="Subscription Audit Logs" data-i18n-tooltip="nav.auditLogsTooltip">
           <i class="fas fa-clipboard-list nav-icon"></i>
-          <span class="nav-text">Audit Logs</span>
+          <span class="nav-text" data-i18n="nav.auditLogs">Audit Logs</span>
         </a>
-        <a href="/?view=admin-profile" class="sidebar-nav-item admin-nav-item" data-nav="admin-profile" data-tooltip="Admin Profile & Security">
+        <a href="/?view=admin-profile" class="sidebar-nav-item admin-nav-item" data-nav="admin-profile" data-tooltip="Admin Profile & Security" data-i18n-tooltip="nav.adminProfileTooltip">
           <i class="fas fa-user-shield nav-icon"></i>
-          <span class="nav-text">Profile & Security</span>
+          <span class="nav-text" data-i18n="nav.profileSecurity">Profile & Security</span>
         </a>
       </div>
 
       <!-- Regular Operator Navigation Group (Rendered when Authenticated as User) -->
       <div class="sidebar-nav-group" id="sidebarUserNavGroup" style="display:none;">
-        <div class="sidebar-section-label" id="sidebarUserOverviewLabel">OVERVIEW</div>
-        <a href="/?view=dashboard" class="sidebar-nav-item" id="sidebarDashboardNavItem" data-nav="dashboard" data-tooltip="Operator Dashboard">
+        <div class="sidebar-section-label" id="sidebarUserOverviewLabel" data-i18n="nav.overviewSection">OVERVIEW</div>
+        <a href="/?view=dashboard" class="sidebar-nav-item" id="sidebarDashboardNavItem" data-nav="dashboard" data-tooltip="Operator Dashboard" data-i18n-tooltip="nav.operatorDashboard">
           <i class="fas fa-gauge-high nav-icon"></i>
-          <span class="nav-text">Dashboard</span>
+          <span class="nav-text" data-i18n="nav.dashboard">Dashboard</span>
         </a>
 
-        <div class="sidebar-section-label nav-sub-label" id="sidebarUserBillingLabel">ACCOUNT & BILLING</div>
-        <a href="/?view=plans" class="sidebar-nav-item" id="sidebarPlansNavItem" data-nav="plans" data-tooltip="Subscription Plans">
+        <div class="sidebar-section-label nav-sub-label" id="sidebarUserBillingLabel" data-i18n="nav.accountBillingSection">ACCOUNT & BILLING</div>
+        <a href="/?view=plans" class="sidebar-nav-item" id="sidebarPlansNavItem" data-nav="plans" data-tooltip="Subscription Plans" data-i18n-tooltip="nav.subscriptionPlans">
           <i class="fas fa-gem nav-icon"></i>
-          <span class="nav-text">Subscription Plans</span>
+          <span class="nav-text" data-i18n="nav.subscriptionPlans">Subscription Plans</span>
           <span class="nav-badge-pill" id="sidebarUserPendingBadge" style="display:none;"></span>
         </a>
 
-        <a href="/?view=profile" class="sidebar-nav-item" id="sidebarProfileNavItem" data-nav="profile" data-tooltip="Profile & Security">
+        <a href="/?view=profile" class="sidebar-nav-item" id="sidebarProfileNavItem" data-nav="profile" data-tooltip="Profile & Security" data-i18n-tooltip="nav.profileSecurity">
           <i class="fas fa-user-shield nav-icon"></i>
-          <span class="nav-text">Profile & Security</span>
+          <span class="nav-text" data-i18n="nav.profileSecurity">Profile & Security</span>
         </a>
 
-        <div class="sidebar-nav-item account-restriction-item" id="sidebarSuspendedNavItem" style="display:none; color: #EF4444;" data-tooltip="Account Suspended">
+        <div class="sidebar-nav-item account-restriction-item" id="sidebarSuspendedNavItem" style="display:none; color: #EF4444;" data-tooltip="Account Suspended" data-i18n-tooltip="nav.accountSuspended">
           <i class="fas fa-user-slash nav-icon"></i>
-          <span class="nav-text">Account Suspended</span>
+          <span class="nav-text" data-i18n="nav.accountSuspended">Account Suspended</span>
         </div>
 
-        <div class="sidebar-section-label nav-sub-label" id="sidebarUserSessionLabel">SESSION</div>
-        <a href="#" class="sidebar-nav-item text-danger" id="sidebarSignOutNavItem" data-nav="signout" data-tooltip="Sign Out">
+        <div class="sidebar-section-label nav-sub-label" id="sidebarUserSessionLabel" data-i18n="nav.sessionSection">SESSION</div>
+        <a href="#" class="sidebar-nav-item text-danger" id="sidebarSignOutNavItem" data-nav="signout" data-tooltip="Sign Out" data-i18n-tooltip="common.signOut">
           <i class="fas fa-arrow-right-from-bracket nav-icon"></i>
-          <span class="nav-text">Sign Out</span>
+          <span class="nav-text" data-i18n="common.signOut">Sign Out</span>
         </a>
       </div>
 
       <!-- Operational Tools (Shared by Authenticated Users & Admins) -->
       <div class="sidebar-nav-group" id="sidebarToolsNavGroup">
-        <div class="sidebar-section-label">OPERATIONAL TOOLS</div>
-        <a href="/?view=monitoring" class="sidebar-nav-item" id="sidebarMonitoringNavItem" data-nav="monitoring" data-tooltip="Live Network Monitoring">
+        <div class="sidebar-section-label" data-i18n="nav.operationalTools">OPERATIONAL TOOLS</div>
+        <a href="/?view=monitoring" class="sidebar-nav-item" id="sidebarMonitoringNavItem" data-nav="monitoring" data-tooltip="Live Network Monitoring" data-i18n-tooltip="nav.liveMonitoring">
           <i class="fas fa-satellite-dish nav-icon"></i>
-          <span class="nav-text">Live Network Monitoring</span>
-          <span class="nav-badge-pill">Live</span>
+          <span class="nav-text" data-i18n="nav.liveMonitoring">Live Network Monitoring</span>
+          <span class="nav-badge-pill" data-i18n="nav.liveBadge">Live</span>
         </a>
-        <a href="/?view=port-scanner" class="sidebar-nav-item" id="sidebarPortScannerNavItem" data-nav="port-scanner" data-tooltip="Port Scanner">
+        <a href="/?view=port-scanner" class="sidebar-nav-item" id="sidebarPortScannerNavItem" data-nav="port-scanner" data-tooltip="Port Scanner" data-i18n-tooltip="nav.portScanner">
           <i class="fas fa-bullseye nav-icon"></i>
-          <span class="nav-text">Port Scanner</span>
+          <span class="nav-text" data-i18n="nav.portScanner">Port Scanner</span>
         </a>
-        <a href="/network-discovery" class="sidebar-nav-item active" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery" aria-current="page">
+        <a href="/network-discovery" class="sidebar-nav-item active" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery" data-i18n-tooltip="nav.networkDiscovery" aria-current="page">
           <i class="fas fa-sitemap nav-icon"></i>
-          <span class="nav-text">Network Discovery</span>
+          <span class="nav-text" data-i18n="nav.networkDiscovery">Network Discovery</span>
         </a>
       </div>
     </nav>
@@ -164,8 +172,8 @@
       <div class="system-health-pill" id="systemHealthPill" title="Local Network Adapter Status">
         <span class="health-dot running" id="ndHealthDot"></span>
         <div class="health-text-wrap">
-          <span class="health-service-title">Active Adapter</span>
-          <span class="health-label" id="ndHealthLabel">Adapter: Detecting...</span>
+          <span class="health-service-title" data-i18n="nav.activeAdapter">Active Adapter</span>
+          <span class="health-label" id="ndHealthLabel" data-i18n="nav.adapterDetecting">Adapter: Detecting...</span>
         </div>
       </div>
     </div>
@@ -189,30 +197,34 @@
       </div>
 
       <div class="top-nav-right">
+        <button class="lang-switcher-btn" id="langSwitcherBtn" type="button" aria-label="Switch language to Arabic" title="Switch language to Arabic">
+          <i class="fas fa-globe" aria-hidden="true"></i>
+          <span class="lang-switcher-text">العربية</span>
+        </button>
+
         <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="Toggle Dark and Light Mode" title="Toggle Theme">
           <i class="fas fa-moon" id="themeToggleIcon"></i>
-          <span class="theme-toggle-text" id="themeToggleText">Dark Mode</span>
+          <span class="theme-toggle-text" id="themeToggleText" data-i18n="common.darkMode">Dark Mode</span>
         </button>
 
         <!-- Public Auth Action Buttons (Visible for Anonymous Visitors) -->
         <div class="public-auth-actions" id="publicAuthActions" style="display:none;">
-          <a href="/login" class="btn-auth-ghost" id="headerSignInBtn" title="Sign in to your SCOUT account">
+          <a href="/login" class="btn-auth-ghost" id="headerSignInBtn" data-i18n-title="common.signIn" title="Sign in to your SCOUT account">
             <i class="fas fa-arrow-right-to-bracket"></i>
-            <span>Sign In</span>
+            <span data-i18n="common.signIn">Sign In</span>
           </a>
-          <a href="/register" class="btn-auth-cta" id="headerGetStartedBtn" title="Create a new SCOUT account">
+          <a href="/register" class="btn-auth-cta" id="headerGetStartedBtn" data-i18n-title="common.getStarted" title="Create a new SCOUT account">
             <i class="fas fa-user-shield"></i>
-            <span>Get Started</span>
+            <span data-i18n="common.getStarted">Get Started</span>
           </a>
         </div>
 
         <!-- Authenticated User Profile Dropdown (Visible for Logged In Users) -->
         <div class="user-profile-menu" id="userProfileMenu" style="display:none;">
-          <button class="user-profile-btn" id="userProfileDropdownBtn" type="button" aria-expanded="false" title="Account Menu">
+          <button class="user-profile-btn" id="userProfileDropdownBtn" type="button" aria-expanded="false" data-i18n-title="nav.accountMenu" title="Account Menu">
             <span class="user-avatar" id="navUserAvatar"><i class="fas fa-user"></i></span>
             <div class="user-info-wrap">
               <span class="user-name" id="navUserName">Operator</span>
-              <span class="user-role-badge" id="navUserRoleBadge">User</span>
             </div>
             <i class="fas fa-chevron-down user-dropdown-caret"></i>
           </button>
@@ -224,24 +236,33 @@
             <div class="user-dropdown-divider"></div>
             <a href="/?view=dashboard" class="user-dropdown-item" id="dropdownDashboardLink">
               <i class="fas fa-gauge-high dropdown-item-icon"></i>
-              <span>Dashboard</span>
+              <span data-i18n="nav.dashboard">Dashboard</span>
             </a>
             <a href="/?view=plans" class="user-dropdown-item" id="dropdownPlansLink">
               <i class="fas fa-gem dropdown-item-icon"></i>
-              <span>Subscription Plans</span>
+              <span data-i18n="nav.subscriptionPlans">Subscription Plans</span>
             </a>
             <a href="/?view=admin" class="user-dropdown-item admin-only-item" id="dropdownAdminLink" style="display:none;">
               <i class="fas fa-shield-halved dropdown-item-icon"></i>
-              <span>Admin Console</span>
+              <span data-i18n="nav.adminConsole">Admin Console</span>
             </a>
             <a href="/?public=1" class="user-dropdown-item" id="dropdownPublicLink">
               <i class="fas fa-globe dropdown-item-icon"></i>
-              <span>View Public Website</span>
+              <span data-i18n="nav.viewPublicWebsite">View Public Website</span>
             </a>
+            <div class="user-dropdown-divider"></div>
+            <button type="button" class="user-dropdown-item" id="dropdownThemeToggleBtn">
+              <i class="fas fa-moon dropdown-item-icon" id="dropdownThemeToggleIcon"></i>
+              <span id="dropdownThemeToggleText" data-i18n="common.darkMode">Dark Mode</span>
+            </button>
+            <button type="button" class="user-dropdown-item lang-switcher-btn" id="dropdownLangSwitcherBtn">
+              <i class="fas fa-language dropdown-item-icon"></i>
+              <span class="lang-switcher-text">العربية</span>
+            </button>
             <div class="user-dropdown-divider"></div>
             <button type="button" class="user-dropdown-item text-danger" id="signOutBtn">
               <i class="fas fa-arrow-right-from-bracket dropdown-item-icon"></i>
-              <span>Sign Out</span>
+              <span data-i18n="common.signOut">Sign Out</span>
             </button>
           </div>
         </div>
@@ -251,15 +272,15 @@
     <!-- Dedicated Tool Breadcrumb Bar -->
     <div class="dedicated-tool-bar" id="dedicatedToolBar">
       <div class="breadcrumb-trail">
-        <a href="/?public=1" class="breadcrumb-link" id="breadcrumbHomeLink"><i class="fas fa-house"></i> Home</a>
+        <a href="/?public=1" class="breadcrumb-link" id="breadcrumbHomeLink"><i class="fas fa-house"></i> <span data-i18n="nav.home">Home</span></a>
         <span class="breadcrumb-sep">/</span>
-        <a href="/?view=dashboard" class="breadcrumb-link" id="breadcrumbDashboardLink"><i class="fas fa-gauge-high"></i> Dashboard</a>
+        <a href="/?view=dashboard" class="breadcrumb-link" id="breadcrumbDashboardLink"><i class="fas fa-gauge-high"></i> <span data-i18n="nav.dashboard">Dashboard</span></a>
         <span class="breadcrumb-sep">/</span>
-        <span class="breadcrumb-current" id="dedicatedToolTitle">Network Discovery & Asset Inventory</span>
+        <span class="breadcrumb-current" id="dedicatedToolTitle" data-i18n="nd.breadcrumbTitle">Network Discovery & Asset Inventory</span>
       </div>
       <div class="dedicated-tool-actions">
-        <button class="btn-subtle" id="ndHeaderCtaBtn" type="button" aria-label="Trigger Discovery Scan">
-          <i class="fas fa-satellite-dish"></i> Scan Subnet
+        <button class="btn-subtle" id="ndHeaderCtaBtn" type="button" data-i18n-aria="nd.scanSubnet" aria-label="Trigger Discovery Scan">
+          <i class="fas fa-satellite-dish"></i> <span data-i18n="nd.scanSubnet">Scan Subnet</span>
         </button>
       </div>
     </div>
@@ -270,55 +291,55 @@
       <section class="nd-hero-section">
         <div class="nd-hero-badge">
           <i class="fas fa-sitemap"></i>
-          <span>Autonomous Local Network Reconnaissance • ARP, ICMP & OUI Multi-Engine</span>
+          <span data-i18n="nd.heroBadge">Autonomous Local Network Reconnaissance • ARP, ICMP & OUI Multi-Engine</span>
         </div>
-        <h1 class="nd-hero-title">
+        <h1 class="nd-hero-title" data-i18n-html="nd.heroTitleHtml">
           Local <span class="gradient-text">Network Discovery</span> & Asset Inventory
         </h1>
-        <p class="nd-hero-subtitle">
+        <p class="nd-hero-subtitle" data-i18n="nd.heroSubtitle">
           Inspect your active local subnet in real time using non-intrusive ARP and ICMP probing. Identify connected hosts, hardware MAC addresses, OUI manufacturers, hostnames, and verified network infrastructure without impacting traffic.
         </p>
       </section>
 
       <!-- Summary KPI Cards -->
       <section class="nd-kpi-grid">
-        <div class="nd-kpi-card" id="cardKpiTotal" title="Total unique IPv4 endpoints discovered on target subnet">
+        <div class="nd-kpi-card" id="cardKpiTotal" data-i18n-title="nd.kpi.totalDevicesTitle" title="Total unique IPv4 endpoints discovered on target subnet">
           <div class="nd-kpi-icon"><i class="fas fa-server"></i></div>
           <div class="nd-kpi-info">
             <span class="nd-kpi-value" id="kpiTotalDevices">0</span>
-            <span class="nd-kpi-label">Discovered Devices</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.totalDevices">Discovered Devices</span>
           </div>
         </div>
 
-        <div class="nd-kpi-card highlight-green" id="cardKpiOnline" title="Hosts confirmed reachable via direct ARP, ICMP, or TCP probes">
+        <div class="nd-kpi-card highlight-green" id="cardKpiOnline" data-i18n-title="nd.kpi.onlineDevicesTitle" title="Hosts confirmed reachable via direct ARP, ICMP, or TCP probes">
           <div class="nd-kpi-icon"><i class="fas fa-signal"></i></div>
           <div class="nd-kpi-info">
             <span class="nd-kpi-value" id="kpiOnlineDevices">0</span>
-            <span class="nd-kpi-label">Confirmed Active</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.onlineDevices">Confirmed Active</span>
           </div>
         </div>
 
-        <div class="nd-kpi-card highlight-amber" id="cardKpiUnverified" title="Neighbor table entries currently unverified by active liveness probes">
+        <div class="nd-kpi-card highlight-amber" id="cardKpiUnverified" data-i18n-title="nd.kpi.unverifiedDevicesTitle" title="Neighbor table entries currently unverified by active liveness probes">
           <div class="nd-kpi-icon"><i class="fas fa-clock-rotate-left"></i></div>
           <div class="nd-kpi-info">
             <span class="nd-kpi-value" id="kpiUnverifiedDevices">0</span>
-            <span class="nd-kpi-label">Unverified / Cached</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.unverifiedDevices">Unverified / Cached</span>
           </div>
         </div>
 
-        <div class="nd-kpi-card highlight-cyan" id="cardKpiGateway" title="Configured Default Gateway Router for this subnet">
+        <div class="nd-kpi-card highlight-cyan" id="cardKpiGateway" data-i18n-title="nd.kpi.gatewayTitle" title="Configured Default Gateway Router for this subnet">
           <div class="nd-kpi-icon"><i class="fas fa-route"></i></div>
           <div class="nd-kpi-info">
-            <span class="nd-kpi-value" id="kpiGatewayDevice">--</span>
-            <span class="nd-kpi-label">Default Gateway</span>
+            <span class="nd-kpi-value mono-ltr" id="kpiGatewayDevice">--</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.gateway">Default Gateway</span>
           </div>
         </div>
 
-        <div class="nd-kpi-card highlight-violet" id="cardKpiDuration" title="Elapsed duration of the active or completed discovery sweep">
+        <div class="nd-kpi-card highlight-violet" id="cardKpiDuration" data-i18n-title="nd.kpi.durationTitle" title="Elapsed duration of the active or completed discovery sweep">
           <div class="nd-kpi-icon"><i class="fas fa-stopwatch"></i></div>
           <div class="nd-kpi-info">
             <span class="nd-kpi-value" id="kpiScanDuration">0.0s</span>
-            <span class="nd-kpi-label">Scan Duration</span>
+            <span class="nd-kpi-label" data-i18n="nd.kpi.duration">Scan Duration</span>
           </div>
         </div>
       </section>
@@ -329,80 +350,80 @@
           <div class="nd-panel-title-wrap">
             <i class="fas fa-sliders nd-panel-icon"></i>
             <div>
-              <h2 class="nd-panel-title">Network Subnet & Discovery Controls</h2>
-              <p class="nd-panel-desc">Auto-detected adapter, routing parameters, and asynchronous discovery parameters.</p>
+              <h2 class="nd-panel-title" data-i18n="nd.panel.title">Network Subnet & Discovery Controls</h2>
+              <p class="nd-panel-desc" data-i18n="nd.panel.desc">Auto-detected adapter, routing parameters, and asynchronous discovery parameters.</p>
             </div>
           </div>
-          <div class="nd-badge-state" id="ndStateBadge">Ready</div>
+          <div class="nd-badge-state" id="ndStateBadge" data-i18n="nd.state.ready">Ready</div>
         </div>
 
         <!-- Network Details Ribbon -->
         <div class="nd-network-ribbon">
           <div class="nd-ribbon-item">
-            <span class="nd-ribbon-label"><i class="fas fa-ethernet"></i> Active Adapter</span>
-            <span class="nd-ribbon-val" id="ndAdapterName">Detecting...</span>
+            <span class="nd-ribbon-label"><i class="fas fa-ethernet"></i> <span data-i18n="nd.ribbon.activeAdapter">Active Adapter</span></span>
+            <span class="nd-ribbon-val" id="ndAdapterName" data-i18n="nd.ribbon.detecting">Detecting...</span>
           </div>
           <div class="nd-ribbon-item">
-            <span class="nd-ribbon-label"><i class="fas fa-laptop"></i> Local Host IPv4</span>
-            <span class="nd-ribbon-val highlight" id="ndLocalIp">--</span>
+            <span class="nd-ribbon-label"><i class="fas fa-laptop"></i> <span data-i18n="nd.ribbon.localIp">Local Host IPv4</span></span>
+            <span class="nd-ribbon-val highlight mono-ltr" id="ndLocalIp">--</span>
           </div>
           <div class="nd-ribbon-item">
-            <span class="nd-ribbon-label"><i class="fas fa-fingerprint"></i> Host MAC Address</span>
-            <span class="nd-ribbon-val mono" id="ndLocalMac">--</span>
+            <span class="nd-ribbon-label"><i class="fas fa-fingerprint"></i> <span data-i18n="nd.ribbon.localMac">Host MAC Address</span></span>
+            <span class="nd-ribbon-val mono mono-ltr" id="ndLocalMac">--</span>
           </div>
           <div class="nd-ribbon-item">
-            <span class="nd-ribbon-label"><i class="fas fa-sitemap"></i> Subnet Mask</span>
-            <span class="nd-ribbon-val mono" id="ndSubnetMask">--</span>
+            <span class="nd-ribbon-label"><i class="fas fa-sitemap"></i> <span data-i18n="nd.ribbon.subnetMask">Subnet Mask</span></span>
+            <span class="nd-ribbon-val mono mono-ltr" id="ndSubnetMask">--</span>
           </div>
           <div class="nd-ribbon-item">
-            <span class="nd-ribbon-label"><i class="fas fa-route"></i> Gateway Router</span>
-            <span class="nd-ribbon-val highlight-gw" id="ndDefaultGateway">--</span>
+            <span class="nd-ribbon-label"><i class="fas fa-route"></i> <span data-i18n="nd.ribbon.gateway">Gateway Router</span></span>
+            <span class="nd-ribbon-val highlight-gw mono-ltr" id="ndDefaultGateway">--</span>
           </div>
         </div>
 
         <!-- Input & Action Bar -->
         <div class="nd-form-row">
           <div class="nd-input-group flex-grow">
-            <label for="ndSubnetInput" class="nd-input-label">Target Subnet (CIDR)</label>
+            <label for="ndSubnetInput" class="nd-input-label" data-i18n="nd.form.targetSubnet">Target Subnet (CIDR)</label>
             <div class="nd-input-wrap">
               <i class="fas fa-network-wired nd-input-icon"></i>
-              <input type="text" id="ndSubnetInput" class="nd-text-input" placeholder="e.g. 192.168.1.0/24" value="" />
-              <button type="button" class="nd-quick-fill-btn" id="ndUseLocalSubnetBtn" title="Reset to auto-detected local subnet">
-                <i class="fas fa-crosshairs"></i> Local Subnet
+              <input type="text" id="ndSubnetInput" class="nd-text-input mono-ltr" placeholder="e.g. 192.168.1.0/24" data-i18n-placeholder="nd.form.subnetPlaceholder" value="" />
+              <button type="button" class="nd-quick-fill-btn" id="ndUseLocalSubnetBtn" data-i18n-title="nd.form.localSubnetTitle" title="Reset to auto-detected local subnet">
+                <i class="fas fa-crosshairs"></i> <span data-i18n="nd.form.localSubnet">Local Subnet</span>
               </button>
             </div>
           </div>
 
           <div class="nd-input-group">
-            <label for="ndTimeoutSelect" class="nd-input-label">Probe Timeout</label>
+            <label for="ndTimeoutSelect" class="nd-input-label" data-i18n="nd.form.probeTimeout">Probe Timeout</label>
             <select id="ndTimeoutSelect" class="nd-select-input">
-              <option value="0.3">Fast (300 ms)</option>
-              <option value="0.6" selected>Balanced (600 ms)</option>
-              <option value="1.0">Thorough (1000 ms)</option>
+              <option value="0.3" data-i18n="nd.form.timeoutFast">Fast (300 ms)</option>
+              <option value="0.6" selected data-i18n="nd.form.timeoutBalanced">Balanced (600 ms)</option>
+              <option value="1.0" data-i18n="nd.form.timeoutThorough">Thorough (1000 ms)</option>
             </select>
           </div>
 
           <div class="nd-input-group">
-            <label for="ndConcurrencySelect" class="nd-input-label">Concurrency</label>
+            <label for="ndConcurrencySelect" class="nd-input-label" data-i18n="nd.form.concurrency">Concurrency</label>
             <select id="ndConcurrencySelect" class="nd-select-input">
-              <option value="25">25 Threads</option>
-              <option value="50" selected>50 Threads (Recommended)</option>
-              <option value="100">100 Threads (Fast)</option>
+              <option value="25" data-i18n="nd.form.threads25">25 Threads</option>
+              <option value="50" selected data-i18n="nd.form.threads50">50 Threads (Recommended)</option>
+              <option value="100" data-i18n="nd.form.threads100">100 Threads (Fast)</option>
             </select>
           </div>
 
           <div class="nd-btn-group">
             <button type="button" class="nd-btn nd-btn-primary" id="ndStartBtn">
               <i class="fas fa-satellite-dish"></i>
-              <span class="btn-text">Start Discovery</span>
+              <span class="btn-text" data-i18n="nd.btn.startDiscovery">Start Discovery</span>
             </button>
             <button type="button" class="nd-btn nd-btn-danger" id="ndStopBtn" style="display:none;">
               <i class="fas fa-stop"></i>
-              <span class="btn-text">Stop Scan</span>
+              <span class="btn-text" data-i18n="nd.btn.stopScan">Stop Scan</span>
             </button>
-            <button type="button" class="nd-btn nd-btn-secondary" id="ndRescanBtn" title="Perform a fresh discovery scan">
+            <button type="button" class="nd-btn nd-btn-secondary" id="ndRescanBtn" data-i18n-title="nd.btn.rescanTitle" title="Perform a fresh discovery scan">
               <i class="fas fa-rotate-right"></i>
-              <span class="btn-text">Rescan</span>
+              <span class="btn-text" data-i18n="nd.btn.rescan">Rescan</span>
             </button>
           </div>
         </div>
@@ -415,7 +436,7 @@
           <div class="nd-progress-labels">
             <div class="nd-progress-status-wrap">
               <span class="nd-scan-radar-dot" id="ndScanRadarDot" aria-hidden="true"></span>
-              <span class="nd-progress-status" id="ndProgressStatus">Probing local subnet addresses...</span>
+              <span class="nd-progress-status" id="ndProgressStatus" data-i18n="nd.progress.probing">Probing local subnet addresses...</span>
             </div>
             <span class="nd-progress-pct" id="ndProgressPct">0%</span>
           </div>
@@ -431,8 +452,8 @@
         <div class="nd-history-ribbon" id="ndHistoryRibbon" style="display:none;">
           <div class="nd-history-icon"><i class="fas fa-clock-rotate-left"></i></div>
           <div class="nd-history-content">
-            <span class="nd-history-title" id="ndHistoryTitle">Subnet Rescan Comparison</span>
-            <span class="nd-history-details" id="ndHistoryDetails">Comparing against previous discovery results...</span>
+            <span class="nd-history-title" id="ndHistoryTitle" data-i18n="nd.history.title">Subnet Rescan Comparison</span>
+            <span class="nd-history-details" id="ndHistoryDetails" data-i18n="nd.history.comparing">Comparing against previous discovery results...</span>
           </div>
           <button type="button" class="nd-history-close-btn" id="ndHistoryCloseBtn" aria-label="Dismiss comparison">&times;</button>
         </div>
@@ -442,31 +463,31 @@
       <section class="nd-table-section">
         <div class="nd-table-toolbar">
           <div class="nd-filter-tabs" role="tablist" aria-label="Device inventory filter categories">
-            <button type="button" class="nd-filter-tab active" data-filter="all" role="tab" aria-selected="true">All (<span id="countAll">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="online" role="tab" aria-selected="false">Confirmed Active (<span id="countOnline">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="unverified" role="tab" aria-selected="false">Unverified (<span id="countUnverified">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="router" role="tab" aria-selected="false">Routers (<span id="countRouters">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="computer" role="tab" aria-selected="false">Computers (<span id="countComputers">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="mobile" role="tab" aria-selected="false">Mobile (<span id="countMobile">0</span>)</button>
-            <button type="button" class="nd-filter-tab" data-filter="iot" role="tab" aria-selected="false">IoT / Printers (<span id="countIot">0</span>)</button>
+            <button type="button" class="nd-filter-tab active" data-filter="all" role="tab" aria-selected="true"><span data-i18n="nd.filter.all">All</span> (<span id="countAll">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="online" role="tab" aria-selected="false"><span data-i18n="nd.filter.online">Confirmed Active</span> (<span id="countOnline">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="unverified" role="tab" aria-selected="false"><span data-i18n="nd.filter.unverified">Unverified</span> (<span id="countUnverified">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="router" role="tab" aria-selected="false"><span data-i18n="nd.filter.routers">Routers</span> (<span id="countRouters">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="computer" role="tab" aria-selected="false"><span data-i18n="nd.filter.computers">Computers</span> (<span id="countComputers">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="mobile" role="tab" aria-selected="false"><span data-i18n="nd.filter.mobile">Mobile</span> (<span id="countMobile">0</span>)</button>
+            <button type="button" class="nd-filter-tab" data-filter="iot" role="tab" aria-selected="false"><span data-i18n="nd.filter.iot">IoT / Printers</span> (<span id="countIot">0</span>)</button>
           </div>
 
           <div class="nd-toolbar-right">
             <div class="nd-search-wrap">
               <i class="fas fa-search nd-search-icon" aria-hidden="true"></i>
-              <input type="text" id="ndSearchInput" class="nd-search-input" placeholder="Search IP, Hostname, MAC, Vendor, or Role..." aria-label="Search discovered devices" />
-              <button type="button" class="nd-search-clear-btn" id="ndSearchClearBtn" aria-label="Clear search query" title="Clear Search" style="display: none;">
+              <input type="text" id="ndSearchInput" class="nd-search-input" placeholder="Search IP, Hostname, MAC, Vendor, or Role..." data-i18n-placeholder="nd.search.placeholder" aria-label="Search discovered devices" />
+              <button type="button" class="nd-search-clear-btn" id="ndSearchClearBtn" data-i18n-aria="nd.search.clear" data-i18n-title="nd.search.clear" aria-label="Clear search query" title="Clear Search" style="display: none;">
                 <i class="fas fa-xmark"></i>
               </button>
             </div>
 
             <!-- Export Actions Group -->
             <div class="nd-export-group" role="group" aria-label="Export discovered devices">
-              <button type="button" class="nd-tool-btn" id="ndExportJsonBtn" title="Export discovered devices to JSON">
+              <button type="button" class="nd-tool-btn" id="ndExportJsonBtn" data-i18n-title="nd.export.jsonTitle" title="Export discovered devices to JSON">
                 <i class="fas fa-file-code"></i>
                 <span class="tool-btn-text">JSON</span>
               </button>
-              <button type="button" class="nd-tool-btn" id="ndExportCsvBtn" title="Export discovered devices to CSV">
+              <button type="button" class="nd-tool-btn" id="ndExportCsvBtn" data-i18n-title="nd.export.csvTitle" title="Export discovered devices to CSV">
                 <i class="fas fa-file-csv"></i>
                 <span class="tool-btn-text">CSV</span>
               </button>
@@ -474,13 +495,13 @@
 
             <!-- Responsive View Switcher: Interactive Cards (Default) vs Compact Table -->
             <div class="nd-view-switcher" role="group" aria-label="Device inventory layout">
-              <button type="button" class="nd-view-btn active" id="ndViewCardsBtn" data-view="cards" title="Display as Interactive Cards Grid" aria-pressed="true" aria-label="Cards view mode">
+              <button type="button" class="nd-view-btn active" id="ndViewCardsBtn" data-view="cards" data-i18n-title="nd.view.cardsTitle" title="Display as Interactive Cards Grid" aria-pressed="true" aria-label="Cards view mode">
                 <i class="fas fa-grip" aria-hidden="true"></i>
-                <span class="view-btn-text">Cards</span>
+                <span class="view-btn-text" data-i18n="nd.view.cards">Cards</span>
               </button>
-              <button type="button" class="nd-view-btn" id="ndViewTableBtn" data-view="table" title="Display as Structured Table" aria-pressed="false" aria-label="Table view mode">
+              <button type="button" class="nd-view-btn" id="ndViewTableBtn" data-view="table" data-i18n-title="nd.view.tableTitle" title="Display as Structured Table" aria-pressed="false" aria-label="Table view mode">
                 <i class="fas fa-table-list" aria-hidden="true"></i>
-                <span class="view-btn-text">Table</span>
+                <span class="view-btn-text" data-i18n="nd.view.table">Table</span>
               </button>
             </div>
           </div>
@@ -492,8 +513,8 @@
             <!-- Standby Empty State by Default -->
             <div class="nd-empty-state">
               <div class="nd-empty-icon"><i class="fas fa-satellite-dish"></i></div>
-              <h3 class="nd-empty-title">Ready for Network Reconnaissance</h3>
-              <p class="nd-empty-desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
+              <h3 class="nd-empty-title" data-i18n="nd.empty.title">Ready for Network Reconnaissance</h3>
+              <p class="nd-empty-desc" data-i18n="nd.empty.desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
             </div>
           </div>
         </div>
@@ -503,12 +524,12 @@
           <table class="nd-device-table" id="ndDeviceTable">
             <thead>
               <tr>
-                <th data-sort="hostname" class="th-hostname">Device / Hostname <i class="fas fa-sort"></i></th>
-                <th data-sort="ip" class="th-ip">IPv4 Address <i class="fas fa-sort"></i></th>
-                <th data-sort="mac" class="th-mac">MAC Address <i class="fas fa-sort"></i></th>
-                <th data-sort="status" class="th-status">Status <i class="fas fa-sort"></i></th>
-                <th class="th-ports">Open Ports</th>
-                <th class="th-actions">Action</th>
+                <th data-sort="hostname" class="th-hostname"><span data-i18n="nd.table.hostname">Device / Hostname</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="ip" class="th-ip"><span data-i18n="nd.table.ip">IPv4 Address</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="mac" class="th-mac"><span data-i18n="nd.table.mac">MAC Address</span> <i class="fas fa-sort"></i></th>
+                <th data-sort="status" class="th-status"><span data-i18n="nd.table.status">Status</span> <i class="fas fa-sort"></i></th>
+                <th class="th-ports" data-i18n="nd.table.ports">Open Ports</th>
+                <th class="th-actions" data-i18n="nd.table.action">Action</th>
               </tr>
             </thead>
             <tbody id="ndTableBody">
@@ -517,8 +538,8 @@
                 <td colspan="6">
                   <div class="nd-empty-state">
                     <div class="nd-empty-icon"><i class="fas fa-satellite-dish"></i></div>
-                    <h3 class="nd-empty-title">Ready for Network Reconnaissance</h3>
-                    <p class="nd-empty-desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
+                    <h3 class="nd-empty-title" data-i18n="nd.empty.title">Ready for Network Reconnaissance</h3>
+                    <p class="nd-empty-desc" data-i18n="nd.empty.desc">Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.</p>
                   </div>
                 </td>
               </tr>
@@ -537,32 +558,32 @@
               <img src="/static/images/scout-logo.png" alt="SCOUT" class="footer-scout-logo scout-logo-light" />
               <img src="/static/images/scout-logo-dark.png" alt="SCOUT" class="footer-scout-logo scout-logo-dark" />
             </div>
-            <p class="footer-tagline">
+            <p class="footer-tagline" data-i18n="nd.footer.tagline">
               Autonomous multi-vector cyber defense, real-time ML traffic telemetry, active port enumeration, and high-performance network reconnaissance.
             </p>
           </div>
 
           <div class="footer-links-group">
-            <span class="footer-group-title">Navigation</span>
-            <a href="/#overview">Home</a>
-            <a href="/?view=monitoring">Live Network Monitoring</a>
-            <a href="/?view=port-scanner">Port Scanner</a>
-            <a href="/network-discovery">Network Discovery</a>
-            <a href="/#threat-intelligence">Attack Classification</a>
-            <a href="/#prevention">Defensive Architecture</a>
+            <span class="footer-group-title" data-i18n="nd.footer.navigation">Navigation</span>
+            <a href="/#overview" data-i18n="nav.home">Home</a>
+            <a href="/?view=monitoring" data-i18n="nav.liveMonitoring">Live Network Monitoring</a>
+            <a href="/?view=port-scanner" data-i18n="nav.portScanner">Port Scanner</a>
+            <a href="/network-discovery" data-i18n="nav.networkDiscovery">Network Discovery</a>
+            <a href="/#threat-intelligence" data-i18n="nd.footer.attackClassification">Attack Classification</a>
+            <a href="/#prevention" data-i18n="nd.footer.defensiveArch">Defensive Architecture</a>
           </div>
 
           <div class="footer-links-group">
-            <span class="footer-group-title">Discovery Capabilities</span>
-            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> Win32 SendARP Direct Probing</span>
-            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> ICMP Echo Concurrent Sweeper</span>
-            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> 150+ Vendor OUI Database</span>
-            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> NetBIOS & Reverse DNS Resolution</span>
+            <span class="footer-group-title" data-i18n="nd.footer.capabilities">Discovery Capabilities</span>
+            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> <span data-i18n="nd.footer.cap1">Win32 SendARP Direct Probing</span></span>
+            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> <span data-i18n="nd.footer.cap2">ICMP Echo Concurrent Sweeper</span></span>
+            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> <span data-i18n="nd.footer.cap3">150+ Vendor OUI Database</span></span>
+            <span class="footer-meta-item"><i class="fas fa-check-circle"></i> <span data-i18n="nd.footer.cap4">NetBIOS & Reverse DNS Resolution</span></span>
           </div>
         </div>
 
         <div class="footer-bottom-row">
-          <p class="footer-note">© 2025–2026 SCOUT Cybersecurity Research Team. All Rights Reserved. Faculty of Computers and AI Graduation Project.</p>
+          <p class="footer-note" data-i18n="nd.footer.copyright">© 2025–2026 SCOUT Cybersecurity Research Team. All Rights Reserved. Faculty of Computers and AI Graduation Project.</p>
         </div>
       </div>
     </footer>
@@ -577,11 +598,11 @@
             <i class="fas fa-laptop"></i>
           </div>
           <div>
-            <h3 class="nd-modal-title" id="modalDeviceTitle">Device Details</h3>
-            <span class="nd-modal-subtitle" id="modalDeviceSubtitle">IPv4: 192.168.1.1</span>
+            <h3 class="nd-modal-title" id="modalDeviceTitle" data-i18n="nd.modal.title">Device Details</h3>
+            <span class="nd-modal-subtitle mono-ltr" id="modalDeviceSubtitle">IPv4: 192.168.1.1</span>
           </div>
         </div>
-        <button type="button" class="nd-modal-close-btn" id="modalCloseBtn" aria-label="Close modal">
+        <button type="button" class="nd-modal-close-btn" id="modalCloseBtn" data-i18n-aria="common.close" aria-label="Close modal">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -590,33 +611,33 @@
         <!-- 1. General Information Section -->
         <div class="nd-modal-section">
           <h4 class="nd-section-heading">
-            <i class="fas fa-circle-info"></i> General Information
+            <i class="fas fa-circle-info"></i> <span data-i18n="nd.modal.generalInfo">General Information</span>
           </h4>
           <div class="nd-modal-meta-grid">
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-desktop"></i> Hostname</span>
+              <span class="field-label"><i class="fas fa-desktop"></i> <span data-i18n="nd.modal.hostname">Hostname</span></span>
               <div class="field-val-wrap">
-                <span class="field-val" id="modalHostname">Unknown</span>
+                <span class="field-val" id="modalHostname" data-i18n="common.unknown">Unknown</span>
                 <button type="button" class="nd-copy-btn" data-copy="modalHostname" title="Copy Hostname"><i class="fas fa-copy"></i></button>
               </div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-tags"></i> Inferred Category</span>
+              <span class="field-label"><i class="fas fa-tags"></i> <span data-i18n="nd.modal.category">Inferred Category</span></span>
               <div class="field-val" id="modalCategory">Unknown Device</div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-network-wired"></i> Device Role</span>
+              <span class="field-label"><i class="fas fa-network-wired"></i> <span data-i18n="nd.modal.role">Device Role</span></span>
               <div class="field-val" id="modalRole">Network Endpoint</div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-signal"></i> Device Status</span>
+              <span class="field-label"><i class="fas fa-signal"></i> <span data-i18n="nd.modal.status">Device Status</span></span>
               <div class="field-val" id="modalStatusWrap">
                 <span class="nd-status-pill online" id="modalStatusPill">
                   <span class="status-pulse-dot"></span>
-                  <span id="modalStatusText">Online</span>
+                  <span id="modalStatusText" data-i18n="status.online">Online</span>
                 </span>
               </div>
             </div>
@@ -626,32 +647,32 @@
         <!-- 2. Network Information Section -->
         <div class="nd-modal-section">
           <h4 class="nd-section-heading">
-            <i class="fas fa-network-wired"></i> Network Information
+            <i class="fas fa-network-wired"></i> <span data-i18n="nd.modal.networkInfo">Network Information</span>
           </h4>
           <div class="nd-modal-meta-grid">
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-location-dot"></i> IPv4 Address</span>
+              <span class="field-label"><i class="fas fa-location-dot"></i> <span data-i18n="nd.modal.ipv4">IPv4 Address</span></span>
               <div class="field-val-wrap">
-                <span class="field-val highlight" id="modalIp">192.168.1.1</span>
+                <span class="field-val highlight mono-ltr" id="modalIp">192.168.1.1</span>
                 <button type="button" class="nd-copy-btn" data-copy="modalIp" title="Copy IP"><i class="fas fa-copy"></i></button>
               </div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-fingerprint"></i> Hardware MAC Address</span>
+              <span class="field-label"><i class="fas fa-fingerprint"></i> <span data-i18n="nd.modal.mac">Hardware MAC Address</span></span>
               <div class="field-val-wrap">
-                <span class="field-val mono" id="modalMac">00:00:00:00:00:00</span>
+                <span class="field-val mono mono-ltr" id="modalMac">00:00:00:00:00:00</span>
                 <button type="button" class="nd-copy-btn" data-copy="modalMac" title="Copy MAC"><i class="fas fa-copy"></i></button>
               </div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-industry"></i> Hardware Manufacturer (OUI)</span>
-              <div class="field-val" id="modalVendor">Unknown Vendor</div>
+              <span class="field-label"><i class="fas fa-industry"></i> <span data-i18n="nd.modal.vendor">Hardware Manufacturer (OUI)</span></span>
+              <div class="field-val" id="modalVendor" data-i18n="nd.device.unknownVendor">Unknown Vendor</div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-satellite-dish"></i> Discovery Methods</span>
+              <span class="field-label"><i class="fas fa-satellite-dish"></i> <span data-i18n="nd.modal.methods">Discovery Methods</span></span>
               <div class="field-badges" id="modalMethods">
                 <span class="nd-method-chip">ARP</span>
               </div>
@@ -662,14 +683,14 @@
         <!-- 3. Open Ports Section -->
         <div class="nd-modal-section">
           <h4 class="nd-section-heading">
-            <i class="fas fa-shield-halved"></i> Open Ports
+            <i class="fas fa-shield-halved"></i> <span data-i18n="nd.modal.openPorts">Open Ports</span>
           </h4>
           <div class="nd-ports-panel" id="modalPortsPanel">
             <div class="nd-ports-summary-row">
               <span class="nd-ports-status-badge" id="modalPortsStatusBadge">
-                <i class="fas fa-door-open"></i> <span id="modalPortsCountText">Not scanned</span>
+                <i class="fas fa-door-open"></i> <span id="modalPortsCountText" data-i18n="nd.device.notScanned">Not scanned</span>
               </span>
-              <span class="nd-ports-helper-text" id="modalPortsHelperText">Run a targeted port scan on this host to enumerate active services.</span>
+              <span class="nd-ports-helper-text" id="modalPortsHelperText" data-i18n="nd.modal.portsHelper">Run a targeted port scan on this host to enumerate active services.</span>
             </div>
             <div class="nd-ports-list" id="modalPortsList" style="display: none;">
               <!-- Dynamically populated if open_ports array is present -->
@@ -680,17 +701,17 @@
         <!-- 4. Scan Details Section -->
         <div class="nd-modal-section">
           <h4 class="nd-section-heading">
-            <i class="fas fa-stopwatch"></i> Scan Details
+            <i class="fas fa-stopwatch"></i> <span data-i18n="nd.modal.scanDetails">Scan Details</span>
           </h4>
           <div class="nd-modal-meta-grid">
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-clock"></i> Last Discovered</span>
-              <div class="field-val" id="modalLastSeen">Just now</div>
+              <span class="field-label"><i class="fas fa-clock"></i> <span data-i18n="nd.modal.lastSeen">Last Discovered</span></span>
+              <div class="field-val" id="modalLastSeen" data-i18n="nd.modal.justNow">Just now</div>
             </div>
 
             <div class="nd-modal-field">
-              <span class="field-label"><i class="fas fa-circle-question"></i> Inference Basis</span>
-              <div class="field-val text-muted" id="modalBasis">N/A</div>
+              <span class="field-label"><i class="fas fa-circle-question"></i> <span data-i18n="nd.modal.basis">Inference Basis</span></span>
+              <div class="field-val text-muted" id="modalBasis" data-i18n="common.na">N/A</div>
             </div>
           </div>
         </div>
@@ -699,11 +720,11 @@
       <!-- Modal Actions Footer -->
       <div class="nd-modal-footer">
         <button type="button" class="nd-btn nd-btn-secondary" id="modalFooterCloseBtn">
-          <i class="fas fa-xmark"></i> Close
+          <i class="fas fa-xmark"></i> <span data-i18n="common.close">Close</span>
         </button>
-        <a href="/?view=port-scanner" id="modalPortScanLink" class="nd-btn nd-btn-primary nd-btn-scan-ports" title="Scan ports for this host">
+        <a href="/?view=port-scanner" id="modalPortScanLink" class="nd-btn nd-btn-primary nd-btn-scan-ports" data-i18n-title="nd.device.inspectPorts" title="Scan ports for this host">
           <i class="fas fa-bullseye"></i>
-          <span>Inspect Ports in Port Scanner</span>
+          <span data-i18n="nd.device.inspectPorts">Inspect Ports in Port Scanner</span>
         </a>
       </div>
     </div>

@@ -26,10 +26,15 @@
         themeToggleIcon.className = isDark ? "fas fa-sun" : "fas fa-moon";
       }
       if (themeToggleText) {
-        themeToggleText.textContent = isDark ? "Light Mode" : "Dark Mode";
+        const key = isDark ? "common.lightMode" : "common.darkMode";
+        themeToggleText.setAttribute("data-i18n", key);
+        themeToggleText.textContent = window.SCOUT_I18N ? window.SCOUT_I18N.t(key) : (isDark ? "Light Mode" : "Dark Mode");
       }
       if (themeToggleBtn) {
-        const titleStr = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
+        const titleKey = isDark ? "common.switchToLight" : "common.switchToDark";
+        const titleStr = window.SCOUT_I18N ? window.SCOUT_I18N.t(titleKey) : (isDark ? "Switch to Light Mode" : "Switch to Dark Mode");
+        themeToggleBtn.setAttribute("data-i18n-title", titleKey);
+        themeToggleBtn.setAttribute("data-i18n-aria", titleKey);
         themeToggleBtn.setAttribute("title", titleStr);
         themeToggleBtn.setAttribute("aria-label", titleStr);
       }
@@ -121,15 +126,19 @@
             : (data.landing_url || (user.role === "Admin" ? "/?view=admin" : (data.has_active_subscription ? "/?view=dashboard" : "/?view=plans")));
 
           if (banner && text) {
-            text.textContent = `Signed in as ${user.full_name || user.username} (${user.role}). Redirecting...`;
+            const roleLabel = window.SCOUT_I18N ? window.SCOUT_I18N.tStatus(user.role) : user.role;
+            text.textContent = window.SCOUT_I18N
+              ? window.SCOUT_I18N.t("auth.session.signedInAs", { name: user.full_name || user.username, role: roleLabel })
+              : `Signed in as ${user.full_name || user.username} (${user.role}). Redirecting...`;
             if (link) {
               link.setAttribute("href", destination);
+              const arrow = window.SCOUT_I18N && window.SCOUT_I18N.isRTL() ? " \u2190" : " \u2192";
               if (user.role === "Admin") {
-                link.textContent = "Go to Admin Console \u2192";
+                link.textContent = (window.SCOUT_I18N ? window.SCOUT_I18N.t("auth.session.goToAdmin") : "Go to Admin Console") + arrow;
               } else if (data.has_active_subscription) {
-                link.textContent = "Go to Dashboard \u2192";
+                link.textContent = (window.SCOUT_I18N ? window.SCOUT_I18N.t("auth.session.goToDashboard") : "Go to Dashboard") + arrow;
               } else {
-                link.textContent = "View Subscription Plans \u2192";
+                link.textContent = (window.SCOUT_I18N ? window.SCOUT_I18N.t("auth.session.goToPlans") : "View Subscription Plans") + arrow;
               }
             }
             banner.style.display = "flex";
@@ -148,10 +157,11 @@
           const text = document.getElementById("authSessionText");
           const link = document.getElementById("authSessionLink");
           if (banner && text) {
-            text.textContent = "Account suspended. Operational and subscription features are restricted.";
+            const arrow = window.SCOUT_I18N && window.SCOUT_I18N.isRTL() ? " \u2190" : " \u2192";
+            text.textContent = window.SCOUT_I18N ? window.SCOUT_I18N.t("auth.session.suspended") : "Account suspended. Operational and subscription features are restricted.";
             if (link) {
               link.setAttribute("href", "/?view=suspended");
-              link.textContent = "View Account Status \u2192";
+              link.textContent = (window.SCOUT_I18N ? window.SCOUT_I18N.t("auth.session.viewAccountStatus") : "View Account Status") + arrow;
             }
             banner.style.display = "flex";
           }
@@ -168,16 +178,17 @@
 
   // Check for any notification passed from Homepage actions
   function checkPendingNotices() {
+    const tr = (m) => window.SCOUT_I18N ? window.SCOUT_I18N.translateBackendMessage(m) : m;
     const notice = sessionStorage.getItem("scout_auth_notice");
     if (notice) {
-      showAlert(notice, "info");
+      showAlert(tr(notice), "info");
       sessionStorage.removeItem("scout_auth_notice");
     }
 
     const urlParams = new URLSearchParams(window.location.search);
     const urlNotice = urlParams.get("notice");
     if (urlNotice) {
-      showAlert(urlNotice, "info");
+      showAlert(tr(urlNotice), "info");
     }
   }
 
@@ -284,12 +295,14 @@
     const btnText = document.getElementById("loginBtnText");
     const btnIcon = document.getElementById("loginBtnIcon");
 
+    const _t = (key, fallback) => (window.SCOUT_I18N ? window.SCOUT_I18N.t(key) : fallback);
+
     function setSubmittingState(isSubmitting) {
       if (!submitBtn) return;
       submitBtn.disabled = isSubmitting;
       if (spinner) spinner.style.display = isSubmitting ? "inline-block" : "none";
       if (btnIcon) btnIcon.style.display = isSubmitting ? "none" : "inline-block";
-      if (btnText) btnText.textContent = isSubmitting ? "Signing in..." : "Sign In";
+      if (btnText) btnText.textContent = isSubmitting ? _t("auth.login.signingIn", "Signing in...") : _t("auth.login.submitBtn", "Sign In");
       if (identifierInput) identifierInput.disabled = isSubmitting;
       if (passwordInput) passwordInput.disabled = isSubmitting;
     }
@@ -302,7 +315,7 @@
       const password = passwordInput ? passwordInput.value : "";
 
       if (!identifier || !password) {
-        showAlert("Please enter your email or phone number and password.", "error");
+        showAlert(_t("auth.err.enterCredentials", "Please enter your email or phone number and password."), "error");
         if (!identifier && identifierInput) identifierInput.focus();
         else if (passwordInput) passwordInput.focus();
         return;
@@ -321,7 +334,7 @@
         const data = await res.json().catch(() => ({}));
 
         if (res.ok && data.status === "success") {
-          showAlert("Authentication successful. Redirecting...", "success");
+          showAlert(_t("auth.msg.loginSuccess", "Authentication successful. Redirecting..."), "success");
 
           // Determine post-login destination URL
           const urlParams = new URLSearchParams(window.location.search);
@@ -345,7 +358,9 @@
           }, 200);
         } else {
           setSubmittingState(false);
-          const errMsg = data.message || "Invalid credentials.";
+          const errMsg = data.message
+            ? (window.SCOUT_I18N ? window.SCOUT_I18N.translateBackendMessage(data.message) : data.message)
+            : _t("auth.err.invalidCredentials", "Invalid credentials.");
           showAlert(errMsg, "error");
           if (passwordInput) {
             passwordInput.value = "";
@@ -354,7 +369,7 @@
         }
       } catch (err) {
         setSubmittingState(false);
-        showAlert("Network error: Unable to connect to authentication server. Please check your network connection.", "error");
+        showAlert(_t("auth.err.networkError", "Network error: Unable to connect to authentication server. Please check your network connection."), "error");
       }
     });
   }
@@ -377,12 +392,14 @@
     const btnText = document.getElementById("registerBtnText");
     const btnIcon = document.getElementById("registerBtnIcon");
 
+    const _t = (key, fallback) => (window.SCOUT_I18N ? window.SCOUT_I18N.t(key) : fallback);
+
     function setSubmittingState(isSubmitting) {
       if (!submitBtn) return;
       submitBtn.disabled = isSubmitting;
       if (spinner) spinner.style.display = isSubmitting ? "inline-block" : "none";
       if (btnIcon) btnIcon.style.display = isSubmitting ? "none" : "inline-block";
-      if (btnText) btnText.textContent = isSubmitting ? "Creating Account..." : "Create Account";
+      if (btnText) btnText.textContent = isSubmitting ? _t("auth.register.creating", "Creating Account...") : _t("auth.register.submitBtn", "Create Account");
       if (fullNameInput) fullNameInput.disabled = isSubmitting;
       if (emailInput) emailInput.disabled = isSubmitting;
       if (phoneInput) phoneInput.disabled = isSubmitting;
@@ -402,18 +419,18 @@
 
       // Client-side validations
       if (!fullName || !email || !phone || !password || !confirmPassword) {
-        showAlert("Please fill in all required fields.", "error");
+        showAlert(_t("auth.err.fillRequired", "Please fill in all required fields."), "error");
         return;
       }
 
       if (fullName.length < 2) {
-        showAlert("Please enter your full name.", "error");
+        showAlert(_t("auth.err.enterFullName", "Please enter your full name."), "error");
         if (fullNameInput) fullNameInput.focus();
         return;
       }
 
       if (!/^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/.test(email)) {
-        showAlert("Please enter a valid email address.", "error");
+        showAlert(_t("auth.err.invalidEmail", "Please enter a valid email address."), "error");
         if (emailInput) emailInput.focus();
         return;
       }
@@ -422,25 +439,25 @@
       const cleanedPhone = phone.replace(/[\s\-\.\(\)]/g, "");
       const digitsPart = cleanedPhone.startsWith("+") ? cleanedPhone.slice(1) : (cleanedPhone.startsWith("00") ? cleanedPhone.slice(2) : cleanedPhone);
       if (!/^\d{7,15}$/.test(digitsPart)) {
-        showAlert("Please enter a valid phone number (7-15 digits, international format supported).", "error");
+        showAlert(_t("auth.err.invalidPhone", "Please enter a valid phone number (7-15 digits, international format supported)."), "error");
         if (phoneInput) phoneInput.focus();
         return;
       }
 
       if (password !== confirmPassword) {
-        showAlert("Password and confirmation password do not match.", "error");
+        showAlert(_t("auth.err.passwordMismatch", "Password and confirmation password do not match."), "error");
         if (confirmInput) confirmInput.focus();
         return;
       }
 
       if (password.length !== 8) {
-        showAlert("Password must be exactly 8 digits long.", "error");
+        showAlert(_t("auth.err.passwordLengthExact", "Password must be exactly 8 digits long."), "error");
         if (passwordInput) passwordInput.focus();
         return;
       }
 
       if (!/^\d{8}$/.test(password)) {
-        showAlert("Password must contain numbers only (0-9) with no letters, spaces, or special characters.", "error");
+        showAlert(_t("auth.err.passwordDigitsOnly", "Password must contain numbers only (0-9) with no letters, spaces, or special characters."), "error");
         if (passwordInput) passwordInput.focus();
         return;
       }
@@ -464,19 +481,21 @@
         const data = await res.json().catch(() => ({}));
 
         if (res.ok && data.status === "success") {
-          showAlert("Account created successfully! Preparing your security environment...", "success");
+          showAlert(_t("auth.msg.regSuccess", "Account created successfully! Preparing your security environment..."), "success");
           const destination = data.redirect || "/?view=plans";
           window.setTimeout(() => {
             window.location.replace(destination);
           }, 250);
         } else {
           setSubmittingState(false);
-          const errMsg = data.message || "Failed to create account. Please try again.";
+          const errMsg = data.message
+            ? (window.SCOUT_I18N ? window.SCOUT_I18N.translateBackendMessage(data.message) : data.message)
+            : _t("auth.err.regFailed", "Failed to create account. Please try again.");
           showAlert(errMsg, "error");
         }
       } catch (err) {
         setSubmittingState(false);
-        showAlert("Network error: Unable to connect to registration server. Please check your connection.", "error");
+        showAlert(_t("auth.err.regNetworkError", "Network error: Unable to connect to registration server. Please check your connection."), "error");
       }
     });
   }
@@ -493,5 +512,10 @@
     initRegisterForm();
     checkCurrentSession();
     checkPendingNotices();
+
+    window.addEventListener("scout:languagechange", () => {
+      initAuthTheme();
+      checkPendingNotices();
+    });
   });
 })();

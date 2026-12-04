@@ -878,7 +878,9 @@ document.addEventListener("DOMContentLoaded", () => {
           evaluatedCandidates.forEach(c => {
             const chip = document.createElement("span");
             chip.className = "candidate-chip" + (c.is_selected ? " selected" : "");
-            chip.textContent = `${c.name} (${c.type}: ${c.primary_ip || c.status})`;
+            const cType = c.type || "Adapter";
+            const cVal = c.primary_ip || c.status || "Ready";
+            chip.textContent = `${c.name} (${cType}: ${cVal})`;
             candidatesChips.appendChild(chip);
           });
         } else {
@@ -2316,11 +2318,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const sidebarMobileCloseBtn = document.getElementById("sidebarMobileCloseBtn");
 
-  // Sidebar is collapsed by default across the application
+  // Sidebar state persisted across navigation (stays open on desktop unless user toggles it)
   const storedSidebarState = localStorage.getItem("nss_sidebar_collapsed");
-  if (storedSidebarState !== "false") {
+  if (storedSidebarState === "true") {
     document.body.classList.add("sidebar-collapsed");
-    localStorage.setItem("nss_sidebar_collapsed", "true");
+  } else {
+    document.body.classList.remove("sidebar-collapsed");
+    localStorage.setItem("nss_sidebar_collapsed", "false");
   }
 
   // Close Mobile Drawer Helper
@@ -2331,15 +2335,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.style.overflow = "";
   }
 
-  // Auto-close / auto-collapse sidebar after navigation (mobile drawer & desktop collapse)
+  // Only close off-canvas drawer on small screens; keep desktop sidebar open across section clicks
   function autoCloseSidebarAfterNav() {
-    closeMobileSidebar();
-    if (!document.body.classList.contains("sidebar-collapsed")) {
-      document.body.classList.add("sidebar-collapsed");
-      localStorage.setItem("nss_sidebar_collapsed", "true");
-      if (navbarSidebarToggleBtn) {
-        navbarSidebarToggleBtn.setAttribute("aria-expanded", "false");
-      }
+    if (window.innerWidth < 992) {
+      closeMobileSidebar();
     }
   }
 
@@ -2491,10 +2490,25 @@ document.addEventListener("DOMContentLoaded", () => {
         themeToggleIcon.className = isDark ? "fas fa-sun" : "fas fa-moon";
       }
       if (themeToggleText) {
-        themeToggleText.textContent = isDark ? "Light Mode" : "Dark Mode";
+        const key = isDark ? "common.lightMode" : "common.darkMode";
+        themeToggleText.setAttribute("data-i18n", key);
+        themeToggleText.textContent = window.SCOUT_I18N ? window.SCOUT_I18N.t(key) : (isDark ? "Light Mode" : "Dark Mode");
+      }
+      const dropdownThemeIcon = document.getElementById("dropdownThemeToggleIcon");
+      const dropdownThemeText = document.getElementById("dropdownThemeToggleText");
+      if (dropdownThemeIcon) {
+        dropdownThemeIcon.className = (isDark ? "fas fa-sun" : "fas fa-moon") + " dropdown-item-icon";
+      }
+      if (dropdownThemeText) {
+        const key = isDark ? "common.lightMode" : "common.darkMode";
+        dropdownThemeText.setAttribute("data-i18n", key);
+        dropdownThemeText.textContent = window.SCOUT_I18N ? window.SCOUT_I18N.t(key) : (isDark ? "Light Mode" : "Dark Mode");
       }
       if (themeToggleBtn) {
-        const titleStr = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
+        const titleKey = isDark ? "common.switchToLight" : "common.switchToDark";
+        const titleStr = window.SCOUT_I18N ? window.SCOUT_I18N.t(titleKey) : (isDark ? "Switch to Light Mode" : "Switch to Dark Mode");
+        themeToggleBtn.setAttribute("data-i18n-title", titleKey);
+        themeToggleBtn.setAttribute("data-i18n-aria", titleKey);
         themeToggleBtn.setAttribute("title", titleStr);
         themeToggleBtn.setAttribute("aria-label", titleStr);
       }
@@ -2526,6 +2540,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (themeToggleBtn) {
       themeToggleBtn.addEventListener("click", () => {
+        const current = document.documentElement.getAttribute("data-theme") || "light";
+        const next = current === "dark" ? "light" : "dark";
+        localStorage.setItem("nss_theme", next);
+        applyTheme(next, true);
+      });
+    }
+    const dropdownThemeBtn = document.getElementById("dropdownThemeToggleBtn");
+    if (dropdownThemeBtn) {
+      dropdownThemeBtn.addEventListener("click", () => {
         const current = document.documentElement.getAttribute("data-theme") || "light";
         const next = current === "dark" ? "light" : "dark";
         localStorage.setItem("nss_theme", next);
@@ -4564,105 +4587,140 @@ document.addEventListener("DOMContentLoaded", () => {
       stateBadge.textContent = label;
     }
 
+    const isAr = () => Boolean(window.SCOUT_I18N && window.SCOUT_I18N.isRTL());
+
     // Conservative, explainable exposure analysis rules (Zero vulnerability fabrication)
     function getExposureAnalysis(port, protocol, service, banner) {
       const p = parseInt(port, 10);
+      const ar = isAr();
       if (p === 21) {
         return {
           level: "medium",
           badgeClass: "exposure-medium",
-          label: "Plaintext FTP",
-          category: "File Transfer",
+          label: ar ? "بروتوكول FTP غير مشفر" : "Plaintext FTP",
+          category: ar ? "نقل الملفات" : "File Transfer",
           icon: "fa-triangle-exclamation",
-          recommendation: "FTP transmits credentials and file data in cleartext. Consider migrating to SFTP (SSH) or FTPS (TLS).",
-          riskText: "Cleartext credentials risk on shared/untrusted network segments."
+          recommendation: ar
+            ? "ينقل بروتوكول FTP بيانات الاعتماد والملفات كنص عادي غير مشفر. يُنصح بالترقية إلى SFTP (SSH) أو FTPS (TLS)."
+            : "FTP transmits credentials and file data in cleartext. Consider migrating to SFTP (SSH) or FTPS (TLS).",
+          riskText: ar
+            ? "خطر انكشاف بيانات الاعتماد كنص عادي على الشبكات المشتركة أو غير الموثوقة."
+            : "Cleartext credentials risk on shared/untrusted network segments."
         };
       }
       if (p === 23) {
         return {
           level: "high",
           badgeClass: "exposure-high",
-          label: "Legacy Telnet",
-          category: "Remote Access",
+          label: ar ? "بروتوكول Telnet قديم" : "Legacy Telnet",
+          category: ar ? "الوصول عن بُعد" : "Remote Access",
           icon: "fa-triangle-exclamation",
-          recommendation: "Telnet is an obsolete unencrypted protocol. Replace with SSH (port 22) immediately.",
-          riskText: "High exposure: all session keystrokes and credentials pass in cleartext."
+          recommendation: ar
+            ? "بروتوكول Telnet قديم وغير مشفر. استبدله فوراً ببروتوكول SSH (المنفذ 22)."
+            : "Telnet is an obsolete unencrypted protocol. Replace with SSH (port 22) immediately.",
+          riskText: ar
+            ? "انكشاف مرتفع: تمر جميع ضغطات المفاتيح وبيانات الاعتماد كنص عادي."
+            : "High exposure: all session keystrokes and credentials pass in cleartext."
         };
       }
       if (p === 80 || p === 8080 || p === 8000) {
         return {
           level: "low",
           badgeClass: "exposure-low",
-          label: "Plaintext HTTP",
-          category: "Web Server",
+          label: ar ? "بروتوكول HTTP غير مشفر" : "Plaintext HTTP",
+          category: ar ? "خادم ويب" : "Web Server",
           icon: "fa-circle-info",
-          recommendation: "Standard web port without TLS. For confidential forms or user data, configure HTTPS on port 443.",
-          riskText: "Traffic unencrypted; suitable for public landing pages, insecure for sensitive authentication."
+          recommendation: ar
+            ? "منفذ ويب قياسي بدون تشفير TLS. للنماذج الحساسة أو بيانات المستخدمين، قم بتفعيل HTTPS على المنفذ 443."
+            : "Standard web port without TLS. For confidential forms or user data, configure HTTPS on port 443.",
+          riskText: ar
+            ? "حركة المرور غير مشفرة؛ مناسب للصفحات العامة، وغير آمن للمصادقة الحساسة."
+            : "Traffic unencrypted; suitable for public landing pages, insecure for sensitive authentication."
         };
       }
       if (p === 22) {
         return {
           level: "info",
           badgeClass: "exposure-info",
-          label: "Encrypted SSH",
-          category: "Remote Terminal",
+          label: ar ? "بروتوكول SSH مشفر" : "Encrypted SSH",
+          category: ar ? "طرفية عن بُعد" : "Remote Terminal",
           icon: "fa-lock",
-          recommendation: "SSH encrypted terminal. Ensure public-key authentication is enforced and root login is disabled.",
-          riskText: "Administrative terminal. Restrict source IPs or rate limit to prevent credential brute-forcing."
+          recommendation: ar
+            ? "طرفية SSH مشفرة. تأكد من تفعيل المصادقة بالمفتاح العام وتعطيل تسجيل دخول الجذر (root)."
+            : "SSH encrypted terminal. Ensure public-key authentication is enforced and root login is disabled.",
+          riskText: ar
+            ? "طرفية إدارية. قيّد عناوين IP المسموح لها أو فعّل حد المحاولات لمنع هجمات التخمين."
+            : "Administrative terminal. Restrict source IPs or rate limit to prevent credential brute-forcing."
         };
       }
       if (p === 3389) {
         return {
           level: "medium",
           badgeClass: "exposure-medium",
-          label: "Microsoft RDP",
-          category: "Remote Desktop",
+          label: ar ? "سطح المكتب البعيد RDP" : "Microsoft RDP",
+          category: ar ? "سطح المكتب البعيد" : "Remote Desktop",
           icon: "fa-display",
-          recommendation: "Limit RDP reachability to corporate VPN or bastion host with Multi-Factor Authentication (MFA).",
-          riskText: "Frequent target of automated network brute force and credential-stuffing attacks."
+          recommendation: ar
+            ? "قيّد الوصول إلى RDP عبر VPN المؤسسة أو خادم وسيط مع تفعيل المصادقة متعددة العوامل (MFA)."
+            : "Limit RDP reachability to corporate VPN or bastion host with Multi-Factor Authentication (MFA).",
+          riskText: ar
+            ? "هدف متكرر لهجمات التخمين الآلي وحشو بيانات الاعتماد عبر الشبكة."
+            : "Frequent target of automated network brute force and credential-stuffing attacks."
         };
       }
       if (p === 445 || p === 139 || p === 135) {
         return {
           level: "medium",
           badgeClass: "exposure-medium",
-          label: "SMB / RPC Endpoint",
-          category: "Windows Infrastructure",
+          label: ar ? "نقطة اتصال SMB / RPC" : "SMB / RPC Endpoint",
+          category: ar ? "بنية Windows التحتية" : "Windows Infrastructure",
           icon: "fa-network-wired",
-          recommendation: "Do not expose SMB or RPC directly to untrusted or external networks. Restrict via firewall.",
-          riskText: "Internal network protocol prone to lateral movement and relay attacks if exposed."
+          recommendation: ar
+            ? "لا تكشف منافذ SMB أو RPC مباشرةً للشبكات الخارجية أو غير الموثوقة. قيّدها عبر جدار الحماية."
+            : "Do not expose SMB or RPC directly to untrusted or external networks. Restrict via firewall.",
+          riskText: ar
+            ? "بروتوكول شبكة داخلية معرّض للحركة الجانبية وهجمات التمرير (Relay) عند كشفه."
+            : "Internal network protocol prone to lateral movement and relay attacks if exposed."
         };
       }
       if ([1433, 1521, 3306, 5432, 6379, 27017, 9200].includes(p)) {
         return {
           level: "medium",
           badgeClass: "exposure-medium",
-          label: "Database Service",
-          category: "Data Store",
+          label: ar ? "خدمة قاعدة بيانات" : "Database Service",
+          category: ar ? "مخزن بيانات" : "Data Store",
           icon: "fa-database",
-          recommendation: "Ensure database listening port is restricted to backend application subnets and uses TLS + strong auth.",
-          riskText: "Internal data tier component; external internet access should be strictly blocked."
+          recommendation: ar
+            ? "تأكد من حصر منفذ قاعدة البيانات على الشبكات الفرعية للتطبيقات الخلفية واستخدام TLS ومصادقة قوية."
+            : "Ensure database listening port is restricted to backend application subnets and uses TLS + strong auth.",
+          riskText: ar
+            ? "مكوّن بيانات داخلي؛ يجب حظر الوصول إليه من الإنترنت الخارجي تماماً."
+            : "Internal data tier component; external internet access should be strictly blocked."
         };
       }
       if ([443, 8443, 990, 993, 995, 636].includes(p)) {
         return {
           level: "safe",
           badgeClass: "exposure-safe",
-          label: "Encrypted TLS",
-          category: "Secure Channel",
+          label: ar ? "اتصال TLS مشفر" : "Encrypted TLS",
+          category: ar ? "قناة آمنة" : "Secure Channel",
           icon: "fa-shield-halved",
-          recommendation: "Transport layer security active. Verify TLS version and certificate renewal periodically.",
-          riskText: "Standard secure transport channel."
+          recommendation: ar
+            ? "تشفير طبقة النقل نشط. تحقق دوريّاً من إصدار TLS وتجديد الشهادة الرقمية."
+            : "Transport layer security active. Verify TLS version and certificate renewal periodically.",
+          riskText: ar ? "قناة نقل آمنة قياسية." : "Standard secure transport channel."
         };
       }
       return {
         level: "neutral",
         badgeClass: "exposure-neutral",
-        label: "Standard Service",
-        category: "Network Service",
+        label: ar ? "خدمة قياسية" : "Standard Service",
+        category: ar ? "خدمة شبكة" : "Network Service",
         icon: "fa-server",
-        recommendation: "Standard network service endpoint. Maintain current patches and standard access control.",
-        riskText: "Standard service exposure."
+        recommendation: ar
+          ? "نقطة نهاية خدمة شبكة قياسية. حافظ على التحديثات الدورية وضوابط الوصول القياسية."
+          : "Standard network service endpoint. Maintain current patches and standard access control.",
+        riskText: ar ? "تعرض خدمة قياسي." : "Standard service exposure."
       };
     }
 
@@ -4702,90 +4760,107 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!detailsModal || !modalBody) return;
       selectedPortDetail = { port: p, host: hostContext };
 
+      const ar = isAr();
       const proto = p.protocol || "TCP";
       const analysis = getExposureAnalysis(p.port, proto, p.service, p.banner);
       const hostIp = hostContext.host || (targetInput ? targetInput.value : "127.0.0.1");
       const hostName = hostContext.hostname && hostContext.hostname !== hostIp ? ` (${hostContext.hostname})` : "";
-      const latencyStr = (p.latency_ms !== null && p.latency_ms !== undefined) ? `${p.latency_ms} ms` : "N/A";
+      const latencyStr = (p.latency_ms !== null && p.latency_ms !== undefined)
+        ? (ar ? `${p.latency_ms} مللي ثانية` : `${p.latency_ms} ms`)
+        : (ar ? "غير متاح" : "N/A");
 
-      let stateText = "Open — TCP Handshake Established";
+      let stateLabel = ar ? "مفتوح" : "OPEN";
       let stateBadgeClass = "state-open";
       let stateIcon = "fa-circle-check";
       if (p.state === "closed") {
-        stateText = "Closed — TCP RST (Connection Refused)";
+        stateLabel = ar ? "مغلق" : "CLOSED";
         stateBadgeClass = "state-closed";
         stateIcon = "fa-circle-xmark";
       } else if (p.state === "filtered") {
-        stateText = "Filtered — Timeout (No Response)";
+        stateLabel = ar ? "مُصفّى" : "FILTERED";
         stateBadgeClass = "state-filtered";
         stateIcon = "fa-circle-exclamation";
       } else if (p.state === "error") {
-        stateText = "Error — Network Stack / Socket Exception";
+        stateLabel = ar ? "خطأ" : "ERROR";
         stateBadgeClass = "state-error";
         stateIcon = "fa-triangle-exclamation";
       }
 
-      if (modalPortBadge) modalPortBadge.textContent = `Port ${p.port} / ${proto}`;
-      if (modalTitle) modalTitle.textContent = `${escapeHtml(p.service || "Unknown")} Service`;
+      if (modalPortBadge) {
+        modalPortBadge.textContent = ar ? `منفذ ${p.port} / ${proto}` : `Port ${p.port} / ${proto}`;
+      }
+      if (modalTitle) {
+        const svcName = p.service || (ar ? "غير معروفة" : "Unknown");
+        modalTitle.textContent = ar ? `خدمة ${svcName}` : `${svcName} Service`;
+      }
+
+      const copyLabel = ar ? "نسخ" : "Copy";
+      const copiedLabel = ar ? "تم النسخ!" : "Copied!";
+      const idSource = p.service_source || (ar ? "تعيين المنفذ القياسي (سجل المنافذ المعروفة)" : "Standard Port Mapping (Well-Known Registry)");
+      const svcDisplay = p.service || (ar ? "غير معروفة" : "Unknown");
 
       modalBody.innerHTML = `
         <div class="ps-modal-grid">
           <div class="ps-modal-field">
-            <span class="ps-field-label">Port State &amp; Method</span>
+            <span class="ps-field-label">${ar ? "حالة المنفذ والطريقة" : "Port State &amp; Method"}</span>
             <span class="ps-field-value">
               <span class="ps-state-tag ${stateBadgeClass}">
-                <i class="fas ${stateIcon}"></i> ${escapeHtml(p.state || "closed").toUpperCase()}
+                <i class="fas ${stateIcon}"></i> ${escapeHtml(stateLabel)}
               </span>
             </span>
           </div>
           <div class="ps-modal-field">
-            <span class="ps-field-label">Observed Latency (RTT)</span>
+            <span class="ps-field-label">${ar ? "زمن الاستجابة المرصود (RTT)" : "Observed Latency (RTT)"}</span>
             <span class="ps-field-value font-mono">${latencyStr}</span>
           </div>
           <div class="ps-modal-field">
-            <span class="ps-field-label">Target Host</span>
-            <span class="ps-field-value font-mono">${escapeHtml(hostIp)}${escapeHtml(hostName)}</span>
+            <span class="ps-field-label">${ar ? "المضيف المستهدف" : "Target Host"}</span>
+            <span class="ps-field-value font-mono mono-ltr">${escapeHtml(hostIp)}${escapeHtml(hostName)}</span>
           </div>
           <div class="ps-modal-field">
-            <span class="ps-field-label">Transport Protocol</span>
-            <span class="ps-field-value font-mono">${escapeHtml(proto)} Stream Socket</span>
+            <span class="ps-field-label">${ar ? "بروتوكول النقل" : "Transport Protocol"}</span>
+            <span class="ps-field-value font-mono">${ar ? `مقبس تدفق ${escapeHtml(proto)}` : `${escapeHtml(proto)} Stream Socket`}</span>
           </div>
         </div>
 
         <div class="ps-modal-card">
           <div class="ps-modal-card-title">
-            <i class="fas fa-tag text-accent"></i> Service Identification
+            <i class="fas fa-tag text-accent"></i> ${ar ? "تحديد الخدمة" : "Service Identification"}
           </div>
           <p class="ps-modal-card-desc">
-            <strong>Service Name:</strong> ${escapeHtml(p.service || "Unknown")}<br />
-            <strong>Identification Source:</strong> ${escapeHtml(p.service_source || "Standard Port Mapping (Well-Known Registry)")}
+            <strong>${ar ? "اسم الخدمة:" : "Service Name:"}</strong> ${escapeHtml(svcDisplay)}<br />
+            <strong>${ar ? "مصدر التحديد:" : "Identification Source:"}</strong> ${escapeHtml(idSource)}
           </p>
           <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">
-            Note: Service name is mapped from official IANA and well-known service registries. Successful TCP connection indicates the host network stack accepts traffic on this port.
+            ${ar
+              ? "ملاحظة: يتم ربط اسم الخدمة من سجلات IANA الرسمية وسجلات الخدمات المعروفة. يشير اتصال TCP الناجح إلى أن حزمة الشبكة في المضيف تقبل حركة المرور على هذا المنفذ."
+              : "Note: Service name is mapped from official IANA and well-known service registries. Successful TCP connection indicates the host network stack accepts traffic on this port."}
           </div>
         </div>
 
         <div class="ps-modal-card">
           <div class="ps-modal-card-title">
-            <i class="fas fa-terminal text-accent"></i> Service Banner / Interrogation Response
+            <i class="fas fa-terminal text-accent"></i> ${ar ? "لافتة الخدمة / استجابة الفحص" : "Service Banner / Interrogation Response"}
           </div>
           ${p.banner ? `
             <div class="ps-banner-terminal">
               <code>${escapeHtml(p.banner)}</code>
-              <button type="button" class="ps-banner-copy-btn" id="psBannerCopyBtn" title="Copy Banner">
-                <i class="fas fa-copy"></i> Copy
+              <button type="button" class="ps-banner-copy-btn" id="psBannerCopyBtn" title="${ar ? "نسخ اللافتة" : "Copy Banner"}">
+                <i class="fas fa-copy"></i> ${copyLabel}
               </button>
             </div>
           ` : `
             <p class="ps-modal-card-desc text-muted">
-              <em>No application greeting banner or HTTP response header was returned by the remote service within the timeout window.</em>
+              <em>${ar
+                ? "لم يتم إرجاع أي لافتة ترحيبية للتطبيق أو ترويسة استجابة HTTP من الخدمة البعيدة ضمن مهلة الانتظار."
+                : "No application greeting banner or HTTP response header was returned by the remote service within the timeout window."}</em>
             </p>
           `}
         </div>
 
         <div class="ps-modal-card">
           <div class="ps-modal-card-title">
-            <i class="fas ${analysis.icon} text-accent"></i> Exposure Classification &amp; Operational Considerations
+            <i class="fas ${analysis.icon} text-accent"></i> ${ar ? "تصنيف الانكشاف والاعتبارات التشغيلية" : "Exposure Classification &amp; Operational Considerations"}
           </div>
           <div style="margin-bottom:6px;">
             <span class="ps-exposure-tag ${analysis.badgeClass}">
@@ -4796,7 +4871,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ${escapeHtml(analysis.recommendation)}
           </p>
           <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;">
-            <strong>Exposure Context:</strong> ${escapeHtml(analysis.riskText)}
+            <strong>${ar ? "سياق الانكشاف:" : "Exposure Context:"}</strong> ${escapeHtml(analysis.riskText)}
           </div>
         </div>
       `;
@@ -4806,9 +4881,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (copyBtn) {
         copyBtn.addEventListener("click", () => {
           navigator.clipboard.writeText(p.banner || "").then(() => {
-            copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            copyBtn.innerHTML = `<i class="fas fa-check"></i> ${copiedLabel}`;
             setTimeout(() => {
-              copyBtn.innerHTML = '<i class="fas fa-copy"></i> Copy';
+              copyBtn.innerHTML = `<i class="fas fa-copy"></i> ${copyLabel}`;
             }, 1800);
           }).catch(() => {});
         });
@@ -8470,8 +8545,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const isCurrentPlan = isSubActive && activeSub.plan_id === p.id;
         const isPendingPlan = isSubPending && activeSub.plan_id === p.id;
         const isFree = Boolean(p.is_free || p.price === 0);
-
-        const priceDisplay = isFree || p.price === 0 ? "Free" : `$${p.price.toFixed(2)}`;
+        const currCode = (!p.currency || p.currency === "USD" || p.currency === "EGP") ? "EGP" : escapeHtml(p.currency);
+        const priceDisplay = isFree || p.price === 0 ? "Free" : `${p.price.toFixed(2)} <span class="currency-unit">${currCode}</span>`;
         const durationDisplay = p.duration_days ? `/ ${p.duration_days} Days` : "";
 
         const f = p.features || {};
@@ -9108,7 +9183,7 @@ document.addEventListener("DOMContentLoaded", () => {
       promptReason: true,
       reasonLabel: "Cancellation Reason",
       reasonPlaceholder: "Reason for termination...",
-      reasonValue: "Canceled by administrator.",
+      reasonValue: (window.SCOUT_I18N && window.SCOUT_I18N.isRTL()) ? "تم الإلغاء من قبل الإدارة." : "Canceled by administrator.",
       confirmText: "Terminate Subscription",
       confirmIcon: "fa-ban"
     });
@@ -9246,7 +9321,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const p = data.plan;
       if (dId) dId.textContent = `#${p.id}`;
       if (dCode) dCode.textContent = p.plan_code || "—";
-      if (dPrice) dPrice.textContent = `${p.currency || 'USD'} ${p.price === 0 ? 'Free' : '$' + p.price.toFixed(2)}`;
+      const currCode = (!p.currency || p.currency === "USD" || p.currency === "EGP") ? "EGP" : escapeHtml(p.currency);
+      if (dPrice) dPrice.innerHTML = p.price === 0 ? "Free" : `${p.price.toFixed(2)} <span class="currency-unit">${currCode}</span>`;
       if (dDur) dDur.textContent = `${p.duration_value} ${p.duration_unit || 'days'}`;
       if (dStatus) {
         dStatus.textContent = p.is_active ? "Active in Catalog" : "Archived / Hidden";
@@ -9694,7 +9770,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const opSub = r.user_email || (r.user && r.user.email) || "";
         const initials = opName.split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "OP";
         const planName = r.plan_name || (r.plan && r.plan.name) || r.plan_code || `Plan #${r.plan_id}`;
-        const priceStr = (r.plan_price !== undefined && r.plan_price !== null) ? `$${r.plan_price.toFixed(2)}${r.plan_duration ? ' / ' + r.plan_duration : ''}` : (r.plan ? `$${r.plan.price.toFixed(2)}` : "—");
+        const egpLabel = (window.SCOUT_I18N && window.SCOUT_I18N.isRTL()) ? "ج.م" : "EGP";
+        const priceStr = (r.plan_price !== undefined && r.plan_price !== null) ? `${r.plan_price.toFixed(2)} ${egpLabel}${r.plan_duration ? ' / ' + r.plan_duration : ''}` : (r.plan ? `${r.plan.price.toFixed(2)} ${egpLabel}` : "—");
         const dateStr = formatUtcDate(r.created_at || r.start_date);
         const payMethodName = r.payment_method_name || (r.payment_method && r.payment_method.display_name) || "";
         const receivingAcc = r.receiving_account_identifier || (r.receiving_account && r.receiving_account.account_identifier) || "";
@@ -9986,8 +10063,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <button type="button" class="btn-admin-action activate" data-renew-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Renew expired subscription">
               <i class="fas fa-rotate"></i> Renew
             </button>
-            <button type="button" class="btn-admin-action cancel" data-sub-delete-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Delete Subscription Record">
-              <i class="fas fa-trash-can"></i>
+            <button type="button" class="btn-admin-action cancel sub-delete-full-btn" data-sub-delete-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Delete Subscription Record">
+              <i class="fas fa-trash-can"></i> Delete
             </button>
           `;
         } else if (s.status === "canceled") {
@@ -9995,8 +10072,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <button type="button" class="btn-admin-action activate" data-renew-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Re-activate canceled subscription">
               <i class="fas fa-rotate"></i> Re-activate
             </button>
-            <button type="button" class="btn-admin-action cancel" data-sub-delete-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Delete Subscription Record">
-              <i class="fas fa-trash-can"></i>
+            <button type="button" class="btn-admin-action cancel sub-delete-full-btn" data-sub-delete-id="${s.id}" data-user="${escapeHtml(opName)}" data-plan="${escapeHtml(planName)}" title="Delete Subscription Record">
+              <i class="fas fa-trash-can"></i> Delete
             </button>
           `;
         }
@@ -10269,7 +10346,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const userDisplayName = u.full_name || u.email || u.username || "Operator";
           cardActionsHtml += `
             <button type="button" class="btn-card-action btn-card-delete" data-delete-user="${u.id}" data-username="${escapeHtml(userDisplayName)}" title="Delete or safely archive operator account">
-              <i class="fas fa-trash-can"></i>
+              <i class="fas fa-trash-can"></i> Delete User
             </button>
           `;
         } else {
@@ -11026,7 +11103,8 @@ document.addEventListener("DOMContentLoaded", () => {
       let rowsHtml = "";
       for (const p of plans) {
         const codeDisplay = p.plan_code || p.id;
-        const priceStr = `${escapeHtml(p.currency || 'USD')} ${p.price === 0 ? 'Free' : '$' + p.price.toFixed(2)}`;
+        const currCode = (!p.currency || p.currency === "USD" || p.currency === "EGP") ? "EGP" : escapeHtml(p.currency);
+        const priceStr = p.price === 0 ? "Free" : `${p.price.toFixed(2)} <span class="currency-unit">${currCode}</span>`;
         const durationStr = `${p.duration_value} ${p.duration_unit || 'days'}`;
         const f = p.features || {};
         const selectedFeats = getSelectedPlanFeatures(f);
@@ -11059,8 +11137,8 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div class="plan-card-pricing">
               <div class="plan-price-wrap">
-                <span class="plan-price-val">${p.price === 0 ? 'Free' : '$' + p.price.toFixed(2)}</span>
-                <span class="plan-price-term">${p.price === 0 ? '' : escapeHtml(p.currency || 'USD')} / ${escapeHtml(durationStr)}</span>
+                <span class="plan-price-val">${p.price === 0 ? 'Free' : p.price.toFixed(2) + ' <span class="currency-unit">' + currCode + '</span>'}</span>
+                <span class="plan-price-term">/ ${escapeHtml(durationStr)}</span>
               </div>
               <div class="plan-sub-badge" title="${activeSubsCount} active subscriber(s) out of ${subsCount} total">
                 <i class="fas fa-users"></i> ${subsCount} subscribers <span class="active-count">(${activeSubsCount} active)</span>
@@ -11207,7 +11285,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (nameInput) nameInput.value = "";
     if (descInput) descInput.value = "";
     if (priceInput) priceInput.value = "49.00";
-    if (currInput) currInput.value = "USD";
+    if (currInput) currInput.value = "EGP";
     if (durValInput) durValInput.value = "30";
     if (durUnitInput) durUnitInput.value = "days";
     if (monCheck) monCheck.checked = true;
@@ -11247,7 +11325,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (nameInput) nameInput.value = plan.name || "";
     if (descInput) descInput.value = plan.description || "";
     if (priceInput) priceInput.value = plan.price !== undefined ? plan.price : "0";
-    if (currInput) currInput.value = plan.currency || "USD";
+    if (currInput) currInput.value = (plan.currency && plan.currency !== "USD") ? plan.currency : "EGP";
     if (durValInput) durValInput.value = plan.duration_value || 30;
     if (durUnitInput) durUnitInput.value = plan.duration_unit || "days";
 
@@ -11428,7 +11506,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const name = document.getElementById("planFormName")?.value?.trim();
       const description = document.getElementById("planFormDescription")?.value?.trim();
       const price = parseFloat(document.getElementById("planFormPrice")?.value || "0");
-      const currency = document.getElementById("planFormCurrency")?.value?.trim() || "USD";
+      const currency = document.getElementById("planFormCurrency")?.value?.trim() || "EGP";
       const durationValue = parseInt(document.getElementById("planFormDurationValue")?.value || "30", 10);
       const durationUnit = document.getElementById("planFormDurationUnit")?.value || "days";
       const canLiveMonitoring = document.getElementById("planFormCanLiveMonitoring")?.checked ?? true;
@@ -12035,7 +12113,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const plan = adminCachedPlans.find(p => p.id === selectedId);
       if (plan && assignPlanPreview) {
         assignPlanPreview.style.display = "block";
-        if (assignPlanPriceDisplay) assignPlanPriceDisplay.textContent = `$${parseFloat(plan.price).toFixed(2)} ${plan.currency || 'USD'}`;
+        const currCode = (!plan.currency || plan.currency === "USD" || plan.currency === "EGP") ? "EGP" : escapeHtml(plan.currency);
+      if (assignPlanPriceDisplay) assignPlanPriceDisplay.innerHTML = plan.price === 0 ? "Free" : `${parseFloat(plan.price).toFixed(2)} <span class="currency-unit">${currCode}</span>`;
         if (assignPlanDurationDisplay) assignPlanDurationDisplay.textContent = `${plan.duration_days || plan.duration_value} ${plan.duration_unit || 'days'}`;
         if (assignDurationInput && !assignDurationInput.value) {
           assignDurationInput.placeholder = `Default: ${plan.duration_days || plan.duration_value} days`;
@@ -13515,8 +13594,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const isCurrentPlan = isSubActive && (activeSub.plan_id === p.id || activeSub.plan_code === p.plan_code);
         const isPendingPlan = isSubPending && (activeSub.plan_id === p.id || activeSub.plan_code === p.plan_code);
         const isFree = Boolean(p.is_free || p.price === 0);
-
-        const priceDisplay = isFree || p.price === 0 ? "Free" : `$${p.price.toFixed(2)}`;
+        const currCode = (!p.currency || p.currency === "USD" || p.currency === "EGP") ? "EGP" : escapeHtml(p.currency);
+        const priceDisplay = isFree || p.price === 0 ? "Free" : `${p.price.toFixed(2)} <span class="currency-unit">${currCode}</span>`;
         const durationDisplay = `/ ${p.duration_value} ${p.duration_unit || 'days'}`;
 
         const f = p.features || {};
@@ -13968,10 +14047,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (cpName) cpName.textContent = plan.name || "Plan";
     if (cpDesc) cpDesc.textContent = plan.description || "";
-    const priceFormatted = plan.price === 0 ? "Free" : `$${parseFloat(plan.price).toFixed(2)}`;
-    if (cpPrice) cpPrice.textContent = priceFormatted;
+    const currCode = (!plan.currency || plan.currency === "USD" || plan.currency === "EGP") ? "EGP" : escapeHtml(plan.currency);
+    const priceHtml = plan.price === 0 ? "Free" : `${parseFloat(plan.price).toFixed(2)} <span class="currency-unit">${currCode}</span>`;
+    if (cpPrice) cpPrice.innerHTML = priceHtml;
     if (cpDuration) cpDuration.textContent = `${plan.duration_days || plan.duration_value || 30} Days`;
-    if (cpTotal) cpTotal.textContent = `${priceFormatted} ${plan.currency || 'USD'}`;
+    if (cpTotal) cpTotal.innerHTML = priceHtml;
 
     if (cpFeatures) {
       const selected = getSelectedPlanFeatures(plan.features);
@@ -15067,6 +15147,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Initialize Typography for Charts if Chart.js is loaded
+  if (typeof Chart !== "undefined" && Chart.defaults && Chart.defaults.font) {
+    Chart.defaults.font.family = "'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif";
+  }
+
   // Initialize Hero Visual Enhancements & Background Videos
   initCyberBackgroundCanvas();
   initHeroStatsAnimation();
@@ -15106,6 +15191,35 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } else {
       switchView(initialView, false, initialId);
+    }
+  });
+
+  // Re-render directional connectors & dynamic labels on language change
+  window.addEventListener("scout:languagechange", () => {
+    if (typeof window.renderMindMapConnectors === "function") {
+      try {
+        window.setTimeout(() => window.renderMindMapConnectors(), 50);
+      } catch (_) {}
+    }
+    const themeToggleText = document.getElementById("themeToggleText");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const dropdownThemeText = document.getElementById("dropdownThemeToggleText");
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (themeToggleText && window.SCOUT_I18N) {
+      const key = isDark ? "common.lightMode" : "common.darkMode";
+      themeToggleText.setAttribute("data-i18n", key);
+      themeToggleText.textContent = window.SCOUT_I18N.t(key);
+    }
+    if (dropdownThemeText && window.SCOUT_I18N) {
+      const key = isDark ? "common.lightMode" : "common.darkMode";
+      dropdownThemeText.setAttribute("data-i18n", key);
+      dropdownThemeText.textContent = window.SCOUT_I18N.t(key);
+    }
+    if (themeToggleBtn && window.SCOUT_I18N) {
+      const titleKey = isDark ? "common.switchToLight" : "common.switchToDark";
+      const titleStr = window.SCOUT_I18N.t(titleKey);
+      themeToggleBtn.setAttribute("title", titleStr);
+      themeToggleBtn.setAttribute("aria-label", titleStr);
     }
   });
 

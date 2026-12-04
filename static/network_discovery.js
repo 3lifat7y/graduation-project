@@ -389,14 +389,18 @@
     }
   }
 
+  function _t(key, fallback, params) {
+    return (window.SCOUT_I18N && window.SCOUT_I18N.t) ? window.SCOUT_I18N.t(key, params) : fallback;
+  }
+
   function setScanUiState(st) {
     if (elements.ndStateBadge) {
       elements.ndStateBadge.className = 'nd-badge-state ' + st;
       elements.ndStateBadge.textContent =
-        st === 'scanning' ? 'Scanning Subnet...' :
-        st === 'completed' ? 'Scan Completed' :
-        st === 'stopped' ? 'Scan Stopped' :
-        st === 'error' ? 'Scan Error' : 'Ready';
+        st === 'scanning' ? _t('nd.state.scanning', 'Scanning Subnet...') :
+        st === 'completed' ? _t('nd.state.completed', 'Scan Completed') :
+        st === 'stopped' ? _t('nd.state.stopped', 'Scan Stopped') :
+        st === 'error' ? _t('nd.state.error', 'Scan Error') : _t('nd.state.ready', 'Ready');
     }
 
     if (st === 'scanning' || st === 'starting') {
@@ -641,19 +645,21 @@
 
     if (list.length === 0) {
       const isScanActive = state.scanStatus === 'scanning';
-      elements.ndCardsGrid.innerHTML = `
+      if (elements.ndCardsGrid) {
+        elements.ndCardsGrid.innerHTML = `
         <div class="nd-empty-state">
           <div class="nd-empty-icon"><i class="fas ${isScanActive ? 'fa-spinner fa-spin' : 'fa-satellite-dish'}"></i></div>
-          <h3 class="nd-empty-title">${isScanActive ? 'Probing Subnet...' : 'No Devices Found'}</h3>
+          <h3 class="nd-empty-title">${isScanActive ? _t('nd.empty.probingTitle', 'Probing Subnet...') : _t('nd.empty.noDevices', 'No Devices Found')}</h3>
           <p class="nd-empty-desc">${
             isScanActive
-              ? 'Active ARP and ICMP sweeps are underway. Discovered hosts will appear here dynamically.'
+              ? _t('nd.progress.probing', 'Active ARP and ICMP sweeps are underway. Discovered hosts will appear here dynamically.')
               : state.devices.length === 0
-              ? "Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory."
-              : 'No devices matched the selected filter or search criteria.'
+              ? _t('nd.empty.desc', "Click 'Start Discovery' above to sweep your local subnet and populate the device asset inventory.")
+              : _t('common.noData', 'No devices matched the selected filter or search criteria.')
           }</p>
         </div>
       `;
+      }
       return;
     }
 
@@ -678,25 +684,25 @@
       if (isNew) state.knownIps.add(dev.ip);
 
       const hostnameDisplay = (!dev.hostname || dev.hostname === 'Unknown')
-        ? `<span class="nd-text-muted">Unknown</span>`
+        ? `<span class="nd-text-muted">${escapeHtml(_t('common.unknown', 'Unknown'))}</span>`
         : `<span class="nd-card-hostname-text">${escapeHtml(dev.hostname)}</span>`;
 
       const macDisplay = (!dev.mac || dev.mac === 'Unavailable' || dev.mac === 'Unknown')
-        ? `<span class="nd-text-muted">Not detected</span>`
-        : `<span class="mono">${escapeHtml(dev.mac)}</span>`;
+        ? `<span class="nd-text-muted">${escapeHtml(_t('nd.device.notScanned', 'Not detected'))}</span>`
+        : `<span class="mono mono-ltr">${escapeHtml(dev.mac)}</span>`;
 
       const vendorClean = (!dev.vendor || dev.vendor === 'Unknown' || dev.vendor === 'Unknown Vendor')
-        ? 'Unknown Vendor'
+        ? _t('nd.device.unknownVendor', 'Unknown Vendor')
         : dev.vendor;
 
-      const categoryClean = dev.device_type || 'Network Device';
+      const categoryClean = dev.device_type || _t('nd.device.networkDevice', 'Network Device');
 
       // Role Badge
       let roleBadge = '';
       if (dev.is_gateway) {
-        roleBadge = `<span class="nd-badge-role gw" title="Default Subnet Gateway Router"><i class="fas fa-shield-alt"></i> Gateway</span>`;
+        roleBadge = `<span class="nd-badge-role gw" title="${escapeHtml(_t('nd.kpi.gatewayTitle', 'Default Subnet Gateway Router'))}"><i class="fas fa-shield-alt"></i> ${escapeHtml(_t('nd.device.gatewayBadge', 'Gateway'))}</span>`;
       } else if (dev.is_local_host) {
-        roleBadge = `<span class="nd-badge-role self" title="Your Current Local Machine"><i class="fas fa-laptop"></i> Host</span>`;
+        roleBadge = `<span class="nd-badge-role self" title="${escapeHtml(_t('nd.device.hostBadge', 'Your Current Local Machine'))}"><i class="fas fa-laptop"></i> ${escapeHtml(_t('nd.device.hostBadge', 'Host'))}</span>`;
       }
 
       // Open Ports info
@@ -707,24 +713,25 @@
         portsDisplay = `
           <span class="nd-ports-badge ${hasOpen ? 'has-ports' : 'zero-ports'}">
             <i class="fas ${hasOpen ? 'fa-door-open' : 'fa-shield'}"></i>
-            ${portsInfo.count} ${portsInfo.count === 1 ? 'Open Port' : 'Open Ports'}
+            ${portsInfo.count} ${escapeHtml(_t('nd.modal.openPorts', 'Open Ports'))}
           </span>
         `;
       } else {
         portsDisplay = `
-          <span class="nd-ports-badge not-scanned" title="Port scan not conducted for this host">
-            <i class="fas fa-minus"></i> Not detected
+          <span class="nd-ports-badge not-scanned" title="${escapeHtml(_t('nd.device.notScanned', 'Port scan not conducted for this host'))}">
+            <i class="fas fa-minus"></i> ${escapeHtml(_t('nd.device.notScanned', 'Not scanned'))}
           </span>
         `;
       }
 
       const statusPillHtml = (dev.verified || dev.status === 'Online')
-        ? `<span class="nd-status-pill online" title="Confirmed reachable via ARP/ICMP/TCP probe"><span class="status-pulse-dot"></span> Confirmed Active</span>`
+        ? `<span class="nd-status-pill online" title="${escapeHtml(_t('nd.kpi.onlineDevicesTitle', 'Confirmed reachable'))}"><span class="status-pulse-dot"></span> ${escapeHtml(_t('nd.device.confirmedActive', 'Confirmed Active'))}</span>`
         : dev.status === 'Unverified'
-        ? `<span class="nd-status-pill unverified" title="Present in ARP neighbor cache but unverified by direct probes"><i class="fas fa-clock"></i> Unverified</span>`
-        : `<span class="nd-status-pill offline">${escapeHtml(dev.status || 'Offline')}</span>`;
+        ? `<span class="nd-status-pill unverified" title="${escapeHtml(_t('nd.kpi.unverifiedDevicesTitle', 'Unverified'))}"><i class="fas fa-clock"></i> ${escapeHtml(_t('nd.filter.unverified', 'Unverified'))}</span>`
+        : `<span class="nd-status-pill offline">${escapeHtml(window.SCOUT_I18N ? window.SCOUT_I18N.tStatus(dev.status || 'Offline') : (dev.status || 'Offline'))}</span>`;
 
-      const cardSig = `${dev.status}|${dev.verified}|${dev.hostname}|${dev.mac}|${categoryClean}|${vendorClean}|${portsInfo.count}|${dev.is_gateway}|${dev.is_local_host}`;
+      const curLang = window.SCOUT_I18N ? window.SCOUT_I18N.getLang() : 'en';
+      const cardSig = `${curLang}|${dev.status}|${dev.verified}|${dev.hostname}|${dev.mac}|${categoryClean}|${vendorClean}|${portsInfo.count}|${dev.is_gateway}|${dev.is_local_host}`;
 
       let card = elements.ndCardsGrid.querySelector(`.nd-device-card[data-ip="${escapeHtml(dev.ip)}"]`);
 
@@ -1596,10 +1603,23 @@
         themeToggleIcon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
       }
       if (themeToggleText) {
-        themeToggleText.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+        const key = isDark ? 'common.lightMode' : 'common.darkMode';
+        themeToggleText.setAttribute('data-i18n', key);
+        themeToggleText.textContent = _t(key, isDark ? 'Light Mode' : 'Dark Mode');
+      }
+      const dropdownThemeIcon = document.getElementById('dropdownThemeToggleIcon');
+      const dropdownThemeText = document.getElementById('dropdownThemeToggleText');
+      if (dropdownThemeIcon) {
+        dropdownThemeIcon.className = (isDark ? 'fas fa-sun' : 'fas fa-moon') + ' dropdown-item-icon';
+      }
+      if (dropdownThemeText) {
+        const key = isDark ? 'common.lightMode' : 'common.darkMode';
+        dropdownThemeText.setAttribute('data-i18n', key);
+        dropdownThemeText.textContent = _t(key, isDark ? 'Light Mode' : 'Dark Mode');
       }
       if (themeToggleBtn) {
-        const titleStr = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        const titleKey = isDark ? 'common.switchToLight' : 'common.switchToDark';
+        const titleStr = _t(titleKey, isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
         themeToggleBtn.setAttribute('title', titleStr);
         themeToggleBtn.setAttribute('aria-label', titleStr);
       }
@@ -1621,6 +1641,15 @@
 
     if (themeToggleBtn) {
       themeToggleBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('nss_theme', next);
+        applyTheme(next, true);
+      });
+    }
+    const dropdownThemeBtn = document.getElementById('dropdownThemeToggleBtn');
+    if (dropdownThemeBtn) {
+      dropdownThemeBtn.addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme') || 'light';
         const next = current === 'dark' ? 'light' : 'dark';
         localStorage.setItem('nss_theme', next);
@@ -1730,7 +1759,7 @@
           const displayName = user.full_name || user.username || 'Operator';
           if (navUserName) navUserName.textContent = displayName;
           if (navUserRoleBadge) {
-            navUserRoleBadge.textContent = user.role;
+            navUserRoleBadge.textContent = window.SCOUT_I18N ? window.SCOUT_I18N.tStatus(user.role) : user.role;
             navUserRoleBadge.className = `user-role-badge role-${user.role === 'Admin' ? 'admin' : 'user'}`;
           }
           if (dropdownUserTitle) dropdownUserTitle.textContent = displayName;
@@ -1763,5 +1792,18 @@
     initEventListeners();
     loadNetworkInfo();
     fetchScanStatus();
+
+    window.addEventListener('scout:languagechange', () => {
+      setScanUiState(state.scanStatus || 'idle');
+      renderDeviceInventory();
+      if (state.selectedDevice) {
+        openDeviceModal(state.selectedDevice.ip);
+      }
+      if (navUserRoleBadge && navUserRoleBadge.className.includes('role-admin')) {
+        navUserRoleBadge.textContent = _t('status.admin', 'Admin');
+      } else if (navUserRoleBadge && navUserRoleBadge.className.includes('role-user')) {
+        navUserRoleBadge.textContent = _t('status.user', 'User');
+      }
+    });
   });
 })();

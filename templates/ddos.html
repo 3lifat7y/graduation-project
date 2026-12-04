@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/images/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png" />
 
-  <!-- Anti-Flash Synchronous Theme Initializer -->
+  <!-- Anti-Flash Synchronous Theme & Language Initializer -->
   <script>
     (function() {
       try {
@@ -24,23 +24,57 @@
         document.documentElement.setAttribute('data-theme', activeTheme);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', activeTheme === 'dark' ? '#09090B' : '#FAFAFA');
+        var savedLang = localStorage.getItem('scout_lang');
+        var activeLang = (savedLang === 'ar' || savedLang === 'en') ? savedLang : 'en';
+        document.documentElement.setAttribute('lang', activeLang);
+        document.documentElement.setAttribute('dir', activeLang === 'ar' ? 'rtl' : 'ltr');
+        document.documentElement.setAttribute('data-lang', activeLang);
       } catch (e) {}
     })();
   </script>
   <title>SCOUT — Autonomous Cyber Threat Defense & Telemetry</title>
 
-  <!-- Google Fonts: Plus Jakarta Sans (Headings), Inter (Body), JetBrains Mono (Telemetry) -->
+  <!-- Google Fonts: IBM Plex Sans Arabic (Unified UI) & JetBrains Mono (Code/IP/MAC) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SCOUT Design System -->
   <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/i18n.js"></script>
+  <script src="/static/i18n-locales.js"></script>
+  <script src="/static/i18n-phrases.js"></script>
 </head>
-<body class="app-layout auth-anonymous sidebar-collapsed">
+<body class="app-layout auth-anonymous sidebar-collapsed" data-i18n-page-title="app.pageTitle">
+  <script>
+    // Anti-flash synchronous view & auth class initializer before first paint
+    (function() {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var v = (params.get('view') || '').toLowerCase();
+        var viewMap = {
+          'monitoring': 'dedicated-mode-monitoring',
+          'live': 'dedicated-mode-monitoring',
+          'port-scanner': 'dedicated-mode-port-scanner',
+          'scanner': 'dedicated-mode-port-scanner',
+          'dashboard': 'dashboard-view',
+          'plans': 'plans-view',
+          'profile': 'profile-view',
+          'suspended': 'suspended-view'
+        };
+        if (v === 'admin' || v.indexOf('admin-') === 0) {
+          document.body.classList.remove('auth-anonymous');
+          document.body.classList.add('auth-authenticated', 'auth-admin', 'admin-view');
+        } else if (viewMap[v]) {
+          document.body.classList.remove('auth-anonymous');
+          document.body.classList.add('auth-authenticated', viewMap[v]);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <!-- Sidebar Backdrop (for Mobile Drawer) -->
   <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
@@ -66,124 +100,124 @@
     <nav class="sidebar-nav" id="mainNav" role="navigation">
       <!-- Admin Navigation Group (Rendered when Authenticated as Admin) -->
       <div class="sidebar-nav-group" id="sidebarAdminNavGroup" style="display:none;">
-        <div class="sidebar-section-label">ADMIN DASHBOARD</div>
-        <a href="/?view=admin" class="sidebar-nav-item admin-nav-item" data-nav="admin" data-tooltip="Admin Dashboard">
+        <div class="sidebar-section-label" data-i18n="nav.adminDashboardSection">ADMIN DASHBOARD</div>
+        <a href="/?view=admin" class="sidebar-nav-item admin-nav-item" data-nav="admin" data-tooltip="Admin Dashboard" data-i18n-tooltip="nav.adminConsole">
           <i class="fas fa-gauge-high nav-icon"></i>
-          <span class="nav-text">Platform Overview</span>
+          <span class="nav-text" data-i18n="nav.platformOverview">Platform Overview</span>
         </a>
 
-        <div class="sidebar-section-label">PLATFORM MANAGEMENT</div>
-        <a href="/?view=admin-users" class="sidebar-nav-item admin-nav-item" data-nav="admin-users" data-tooltip="User Management">
+        <div class="sidebar-section-label" data-i18n="nav.platformManagement">PLATFORM MANAGEMENT</div>
+        <a href="/?view=admin-users" class="sidebar-nav-item admin-nav-item" data-nav="admin-users" data-tooltip="User Management" data-i18n-tooltip="nav.userManagement">
           <i class="fas fa-users-gear nav-icon"></i>
-          <span class="nav-text">Users</span>
+          <span class="nav-text" data-i18n="nav.users">Users</span>
         </a>
-        <a href="/?view=admin-plans" class="sidebar-nav-item admin-nav-item" data-nav="admin-plans" data-tooltip="Subscription Plans">
+        <a href="/?view=admin-plans" class="sidebar-nav-item admin-nav-item" data-nav="admin-plans" data-tooltip="Subscription Plans" data-i18n-tooltip="nav.subscriptionPlans">
           <i class="fas fa-gem nav-icon"></i>
-          <span class="nav-text">Subscription Plans</span>
+          <span class="nav-text" data-i18n="nav.subscriptionPlans">Subscription Plans</span>
         </a>
-        <a href="/?view=admin-subs" class="sidebar-nav-item admin-nav-item" data-nav="admin-subs" data-tooltip="Subscriptions Registry">
+        <a href="/?view=admin-subs" class="sidebar-nav-item admin-nav-item" data-nav="admin-subs" data-tooltip="Subscriptions Registry" data-i18n-tooltip="nav.subscriptionsRegistry">
           <i class="fas fa-id-card nav-icon"></i>
-          <span class="nav-text">Subscriptions</span>
+          <span class="nav-text" data-i18n="nav.subscriptions">Subscriptions</span>
         </a>
-        <a href="/?view=admin-payments" class="sidebar-nav-item admin-nav-item" data-nav="admin-payments" data-tooltip="Payment Methods & Accounts">
+        <a href="/?view=admin-payments" class="sidebar-nav-item admin-nav-item" data-nav="admin-payments" data-tooltip="Payment Methods & Accounts" data-i18n-tooltip="nav.paymentMethodsTooltip">
           <i class="fas fa-wallet nav-icon"></i>
-          <span class="nav-text">Payment Methods</span>
+          <span class="nav-text" data-i18n="nav.paymentMethods">Payment Methods</span>
         </a>
-        <a href="/?view=admin-requests" class="sidebar-nav-item admin-nav-item" data-nav="admin-requests" data-tooltip="Pending Requests & Approvals">
+        <a href="/?view=admin-requests" class="sidebar-nav-item admin-nav-item" data-nav="admin-requests" data-tooltip="Pending Requests & Approvals" data-i18n-tooltip="nav.pendingRequestsTooltip">
           <span class="nav-icon-wrapper">
             <i class="fas fa-user-clock nav-icon"></i>
             <span class="sidebar-notification-dot" id="sidebarRequestsDot" style="display:none;" aria-label="Pending subscription requests indicator"></span>
           </span>
-          <span class="nav-text">Pending Requests</span>
+          <span class="nav-text" data-i18n="nav.pendingRequests">Pending Requests</span>
         </a>
 
-        <div class="sidebar-section-label">GOVERNANCE & SECURITY</div>
-        <a href="/?view=admin-audit" class="sidebar-nav-item admin-nav-item" data-nav="admin-audit" data-tooltip="Subscription Audit Logs">
+        <div class="sidebar-section-label" data-i18n="nav.governanceSecurity">GOVERNANCE & SECURITY</div>
+        <a href="/?view=admin-audit" class="sidebar-nav-item admin-nav-item" data-nav="admin-audit" data-tooltip="Subscription Audit Logs" data-i18n-tooltip="nav.auditLogsTooltip">
           <i class="fas fa-clipboard-list nav-icon"></i>
-          <span class="nav-text">Audit Logs</span>
+          <span class="nav-text" data-i18n="nav.auditLogs">Audit Logs</span>
         </a>
-        <a href="/?view=admin-profile" class="sidebar-nav-item admin-nav-item" data-nav="admin-profile" data-tooltip="Admin Profile & Security">
+        <a href="/?view=admin-profile" class="sidebar-nav-item admin-nav-item" data-nav="admin-profile" data-tooltip="Admin Profile & Security" data-i18n-tooltip="nav.adminProfileTooltip">
           <i class="fas fa-user-shield nav-icon"></i>
-          <span class="nav-text">Profile & Security</span>
+          <span class="nav-text" data-i18n="nav.profileSecurity">Profile & Security</span>
         </a>
       </div>
 
       <!-- Regular Operator Navigation Group (Rendered when Authenticated as User) -->
       <div class="sidebar-nav-group" id="sidebarUserNavGroup" style="display:none;">
-        <div class="sidebar-section-label" id="sidebarUserOverviewLabel">OVERVIEW</div>
-        <a href="/?view=dashboard" class="sidebar-nav-item" id="sidebarDashboardNavItem" data-nav="dashboard" data-tooltip="Operator Dashboard">
+        <div class="sidebar-section-label" id="sidebarUserOverviewLabel" data-i18n="nav.overviewSection">OVERVIEW</div>
+        <a href="/?view=dashboard" class="sidebar-nav-item" id="sidebarDashboardNavItem" data-nav="dashboard" data-tooltip="Operator Dashboard" data-i18n-tooltip="nav.operatorDashboard">
           <i class="fas fa-gauge-high nav-icon"></i>
-          <span class="nav-text">Dashboard</span>
+          <span class="nav-text" data-i18n="nav.dashboard">Dashboard</span>
         </a>
 
-        <div class="sidebar-section-label nav-sub-label" id="sidebarUserBillingLabel">ACCOUNT & BILLING</div>
-        <a href="/?view=plans" class="sidebar-nav-item" id="sidebarPlansNavItem" data-nav="plans" data-tooltip="Subscription Plans">
+        <div class="sidebar-section-label nav-sub-label" id="sidebarUserBillingLabel" data-i18n="nav.accountBillingSection">ACCOUNT & BILLING</div>
+        <a href="/?view=plans" class="sidebar-nav-item" id="sidebarPlansNavItem" data-nav="plans" data-tooltip="Subscription Plans" data-i18n-tooltip="nav.subscriptionPlans">
           <i class="fas fa-gem nav-icon"></i>
-          <span class="nav-text">Subscription Plans</span>
+          <span class="nav-text" data-i18n="nav.subscriptionPlans">Subscription Plans</span>
           <span class="nav-badge-pill" id="sidebarUserPendingBadge" style="display:none;"></span>
         </a>
 
-        <a href="/?view=profile" class="sidebar-nav-item" id="sidebarProfileNavItem" data-nav="profile" data-tooltip="Profile & Security">
+        <a href="/?view=profile" class="sidebar-nav-item" id="sidebarProfileNavItem" data-nav="profile" data-tooltip="Profile & Security" data-i18n-tooltip="nav.profileSecurity">
           <i class="fas fa-user-shield nav-icon"></i>
-          <span class="nav-text">Profile & Security</span>
+          <span class="nav-text" data-i18n="nav.profileSecurity">Profile & Security</span>
         </a>
 
-        <div class="sidebar-nav-item account-restriction-item" id="sidebarSuspendedNavItem" style="display:none; color: #EF4444;" data-tooltip="Account Suspended">
+        <div class="sidebar-nav-item account-restriction-item" id="sidebarSuspendedNavItem" style="display:none; color: #EF4444;" data-tooltip="Account Suspended" data-i18n-tooltip="nav.accountSuspended">
           <i class="fas fa-user-slash nav-icon"></i>
-          <span class="nav-text">Account Suspended</span>
+          <span class="nav-text" data-i18n="nav.accountSuspended">Account Suspended</span>
         </div>
 
-        <div class="sidebar-section-label nav-sub-label" id="sidebarUserSessionLabel">SESSION</div>
-        <a href="#" class="sidebar-nav-item text-danger" id="sidebarSignOutNavItem" data-nav="signout" data-tooltip="Sign Out">
+        <div class="sidebar-section-label nav-sub-label" id="sidebarUserSessionLabel" data-i18n="nav.sessionSection">SESSION</div>
+        <a href="#" class="sidebar-nav-item text-danger" id="sidebarSignOutNavItem" data-nav="signout" data-tooltip="Sign Out" data-i18n-tooltip="common.signOut">
           <i class="fas fa-arrow-right-from-bracket nav-icon"></i>
-          <span class="nav-text">Sign Out</span>
+          <span class="nav-text" data-i18n="common.signOut">Sign Out</span>
         </a>
       </div>
 
       <!-- Public Home Navigation Group (Rendered on Home / Landing Page) -->
       <div class="sidebar-nav-group" id="sidebarPublicNavGroup">
-        <div class="sidebar-section-label">PUBLIC NAVIGATION</div>
-        <a href="#overview" class="sidebar-nav-item public-sidebar-nav-item active" data-nav="home" data-tooltip="Overview & Mission">
+        <div class="sidebar-section-label" data-i18n="nav.publicAria">PUBLIC NAVIGATION</div>
+        <a href="#overview" class="sidebar-nav-item public-sidebar-nav-item active" data-nav="home" data-tooltip="Overview & Mission" data-i18n-tooltip="nav.home">
           <i class="fas fa-house nav-icon"></i>
-          <span class="nav-text">Home</span>
+          <span class="nav-text" data-i18n="nav.home">Home</span>
         </a>
-        <a href="#threat-intelligence" class="sidebar-nav-item public-sidebar-nav-item" data-nav="threats" data-tooltip="Threat Intelligence">
+        <a href="#threat-intelligence" class="sidebar-nav-item public-sidebar-nav-item" data-nav="threats" data-tooltip="Threat Intelligence" data-i18n-tooltip="nav.threatIntel">
           <i class="fas fa-shield-virus nav-icon"></i>
-          <span class="nav-text">Threat Intelligence</span>
+          <span class="nav-text" data-i18n="nav.threatIntel">Threat Intelligence</span>
         </a>
-        <a href="#system-architecture" class="sidebar-nav-item public-sidebar-nav-item" data-nav="architecture" data-tooltip="System Architecture">
+        <a href="#system-architecture" class="sidebar-nav-item public-sidebar-nav-item" data-nav="architecture" data-tooltip="System Architecture" data-i18n-tooltip="nav.architecture">
           <i class="fas fa-network-wired nav-icon"></i>
-          <span class="nav-text">Architecture</span>
+          <span class="nav-text" data-i18n="nav.architecture">Architecture</span>
         </a>
-        <a href="#prevention" class="sidebar-nav-item public-sidebar-nav-item" data-nav="prevention" data-tooltip="Prevention & Mitigation">
+        <a href="#prevention" class="sidebar-nav-item public-sidebar-nav-item" data-nav="prevention" data-tooltip="Prevention & Mitigation" data-i18n-tooltip="nav.prevention">
           <i class="fas fa-shield-halved nav-icon"></i>
-          <span class="nav-text">Prevention</span>
+          <span class="nav-text" data-i18n="nav.prevention">Prevention</span>
         </a>
-        <a href="#public-pricing" class="sidebar-nav-item public-sidebar-nav-item" data-nav="pricing" data-tooltip="Pricing & Plans">
+        <a href="#public-pricing" class="sidebar-nav-item public-sidebar-nav-item" data-nav="pricing" data-tooltip="Pricing & Plans" data-i18n-tooltip="nav.pricing">
           <i class="fas fa-tag nav-icon"></i>
-          <span class="nav-text">Pricing & Plans</span>
+          <span class="nav-text" data-i18n="nav.pricing">Pricing & Plans</span>
         </a>
-        <a href="#team" class="sidebar-nav-item public-sidebar-nav-item" data-nav="team" data-tooltip="Engineering Team">
+        <a href="#team" class="sidebar-nav-item public-sidebar-nav-item" data-nav="team" data-tooltip="Engineering Team" data-i18n-tooltip="nav.team">
           <i class="fas fa-users-gear nav-icon"></i>
-          <span class="nav-text">Team</span>
+          <span class="nav-text" data-i18n="nav.team">Team</span>
         </a>
       </div>
 
       <!-- Operational Tools (Shared by Authenticated Users & Admins) -->
       <div class="sidebar-nav-group" id="sidebarToolsNavGroup">
-        <div class="sidebar-section-label">OPERATIONAL TOOLS</div>
-        <a href="/?view=monitoring" class="sidebar-nav-item" id="sidebarMonitoringNavItem" data-nav="monitoring" data-tooltip="Live Network Monitoring">
+        <div class="sidebar-section-label" data-i18n="nav.operationalTools">OPERATIONAL TOOLS</div>
+        <a href="/?view=monitoring" class="sidebar-nav-item" id="sidebarMonitoringNavItem" data-nav="monitoring" data-tooltip="Live Network Monitoring" data-i18n-tooltip="nav.liveMonitoring">
           <i class="fas fa-satellite-dish nav-icon"></i>
-          <span class="nav-text">Live Network Monitoring</span>
-          <span class="nav-badge-pill">Live</span>
+          <span class="nav-text" data-i18n="nav.liveMonitoring">Live Network Monitoring</span>
+          <span class="nav-badge-pill" data-i18n="nav.liveBadge">Live</span>
         </a>
-        <a href="/?view=port-scanner" class="sidebar-nav-item" id="sidebarPortScannerNavItem" data-nav="port-scanner" data-tooltip="Port Scanner">
+        <a href="/?view=port-scanner" class="sidebar-nav-item" id="sidebarPortScannerNavItem" data-nav="port-scanner" data-tooltip="Port Scanner" data-i18n-tooltip="nav.portScanner">
           <i class="fas fa-bullseye nav-icon"></i>
-          <span class="nav-text">Port Scanner</span>
+          <span class="nav-text" data-i18n="nav.portScanner">Port Scanner</span>
         </a>
-        <a href="/network-discovery" class="sidebar-nav-item" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery">
+        <a href="/network-discovery" class="sidebar-nav-item" id="sidebarNetworkDiscoveryNavItem" data-nav="network-discovery" data-tooltip="Network Discovery" data-i18n-tooltip="nav.networkDiscovery">
           <i class="fas fa-sitemap nav-icon"></i>
-          <span class="nav-text">Network Discovery</span>
+          <span class="nav-text" data-i18n="nav.networkDiscovery">Network Discovery</span>
         </a>
       </div>
     </nav>
@@ -193,8 +227,8 @@
       <div class="system-health-pill" id="systemHealthPill" title="Windows Sniffer Service Status">
         <span class="health-dot" id="headerHealthDot"></span>
         <div class="health-text-wrap">
-          <span class="health-service-title">Engine Core</span>
-          <span class="health-label" id="headerHealthLabel">Service Checking...</span>
+          <span class="health-service-title" data-i18n="nav.engineCore">Engine Core</span>
+          <span class="health-label" id="headerHealthLabel" data-i18n="nav.serviceChecking">Service Checking...</span>
         </div>
       </div>
     </div>
@@ -205,7 +239,7 @@
     <!-- Global Shared Top Navbar -->
     <header class="global-top-navbar" id="globalTopNavbar" role="banner">
       <div class="top-nav-left">
-        <button class="top-nav-sidebar-toggle" id="navbarSidebarToggleBtn" type="button" aria-label="Toggle navigation sidebar" title="Toggle Sidebar">
+        <button class="top-nav-sidebar-toggle" id="navbarSidebarToggleBtn" type="button" data-i18n-aria="nav.toggleSidebar" data-i18n-title="nav.toggleSidebar" aria-label="Toggle navigation sidebar" title="Toggle Sidebar">
           <i class="fas fa-bars"></i>
         </button>
         <a href="/?public=1" class="top-nav-brand" id="topNavBrandLink" aria-label="SCOUT Home">
@@ -219,31 +253,36 @@
 
       <!-- Public Center Navigation for Anonymous Visitors -->
       <nav class="public-top-nav-links" id="publicTopNavLinks" aria-label="Public Navigation">
-        <a href="#overview" class="public-nav-link active" data-top-nav="home" aria-current="page">Home</a>
-        <a href="#threat-intelligence" class="public-nav-link" data-top-nav="threats">Threat Intelligence</a>
-        <a href="#system-architecture" class="public-nav-link" data-top-nav="architecture">Architecture</a>
-        <a href="#prevention" class="public-nav-link" data-top-nav="prevention">Prevention</a>
-        <a href="#public-pricing" class="public-nav-link" data-top-nav="pricing">Pricing & Plans</a>
-        <a href="#team" class="public-nav-link" data-top-nav="team">Team</a>
+        <a href="#overview" class="public-nav-link active" data-top-nav="home" aria-current="page" data-i18n="nav.home">Home</a>
+        <a href="#threat-intelligence" class="public-nav-link" data-top-nav="threats" data-i18n="nav.threatIntel">Threat Intelligence</a>
+        <a href="#system-architecture" class="public-nav-link" data-top-nav="architecture" data-i18n="nav.architecture">Architecture</a>
+        <a href="#prevention" class="public-nav-link" data-top-nav="prevention" data-i18n="nav.prevention">Prevention</a>
+        <a href="#public-pricing" class="public-nav-link" data-top-nav="pricing" data-i18n="nav.pricing">Pricing & Plans</a>
+        <a href="#team" class="public-nav-link" data-top-nav="team" data-i18n="nav.team">Team</a>
       </nav>
 
 
 
       <div class="top-nav-right">
+        <button class="lang-switcher-btn" id="langSwitcherBtn" type="button" aria-label="Switch language to Arabic" title="Switch language to Arabic">
+          <i class="fas fa-globe" aria-hidden="true"></i>
+          <span class="lang-switcher-text">العربية</span>
+        </button>
+
         <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="Toggle Dark and Light Mode" title="Toggle Theme">
           <i class="fas fa-moon" id="themeToggleIcon"></i>
-          <span class="theme-toggle-text" id="themeToggleText">Dark Mode</span>
+          <span class="theme-toggle-text" id="themeToggleText" data-i18n="common.darkMode">Dark Mode</span>
         </button>
 
         <!-- Public Auth Action Buttons (Visible for Anonymous Visitors) -->
         <div class="public-auth-actions" id="publicAuthActions">
-          <a href="/login" class="btn-auth-ghost" id="headerSignInBtn" title="Sign in to your SCOUT account">
+          <a href="/login" class="btn-auth-ghost" id="headerSignInBtn" data-i18n-title="common.signIn" title="Sign in to your SCOUT account">
             <i class="fas fa-arrow-right-to-bracket"></i>
-            <span>Sign In</span>
+            <span data-i18n="common.signIn">Sign In</span>
           </a>
-          <a href="/register" class="btn-auth-cta" id="headerGetStartedBtn" title="Create a new SCOUT account">
+          <a href="/register" class="btn-auth-cta" id="headerGetStartedBtn" data-i18n-title="common.getStarted" title="Create a new SCOUT account">
             <i class="fas fa-user-shield"></i>
-            <span>Get Started</span>
+            <span data-i18n="common.getStarted">Get Started</span>
           </a>
         </div>
 
@@ -251,17 +290,16 @@
         <div class="public-dashboard-cta-wrap" id="publicDashboardCtaWrap" style="display:none;">
           <a href="/?view=dashboard" class="btn-auth-cta" id="publicDashboardCta">
             <i class="fas fa-gauge-high"></i>
-            <span id="publicDashboardCtaText">Go to Dashboard</span>
+            <span id="publicDashboardCtaText" data-i18n="auth.session.goToDashboard">Go to Dashboard</span>
           </a>
         </div>
 
         <!-- Authenticated User Profile Dropdown (Visible for Logged In Users) -->
         <div class="user-profile-menu" id="userProfileMenu" style="display:none;">
-          <button class="user-profile-btn" id="userProfileDropdownBtn" type="button" aria-expanded="false" title="Account Menu">
+          <button class="user-profile-btn" id="userProfileDropdownBtn" type="button" aria-expanded="false" data-i18n-title="nav.accountMenu" title="Account Menu">
             <span class="user-avatar" id="navUserAvatar"><i class="fas fa-user"></i></span>
             <div class="user-info-wrap">
               <span class="user-name" id="navUserName">Operator</span>
-              <span class="user-role-badge" id="navUserRoleBadge">User</span>
             </div>
             <i class="fas fa-chevron-down user-dropdown-caret"></i>
           </button>
@@ -273,24 +311,33 @@
             <div class="user-dropdown-divider"></div>
             <a href="/?view=dashboard" class="user-dropdown-item" id="dropdownDashboardLink">
               <i class="fas fa-gauge-high dropdown-item-icon"></i>
-              <span>Dashboard</span>
+              <span data-i18n="nav.dashboard">Dashboard</span>
             </a>
             <a href="/?view=plans" class="user-dropdown-item" id="dropdownPlansLink">
               <i class="fas fa-gem dropdown-item-icon"></i>
-              <span>Subscription Plans</span>
+              <span data-i18n="nav.subscriptionPlans">Subscription Plans</span>
             </a>
             <a href="/?view=admin" class="user-dropdown-item admin-only-item" id="dropdownAdminLink" style="display:none;">
               <i class="fas fa-shield-halved dropdown-item-icon"></i>
-              <span>Admin Console</span>
+              <span data-i18n="nav.adminConsole">Admin Console</span>
             </a>
             <a href="/?public=1" class="user-dropdown-item" id="dropdownPublicLink">
               <i class="fas fa-globe dropdown-item-icon"></i>
-              <span>View Public Website</span>
+              <span data-i18n="nav.viewPublicWebsite">View Public Website</span>
             </a>
+            <div class="user-dropdown-divider"></div>
+            <button type="button" class="user-dropdown-item" id="dropdownThemeToggleBtn">
+              <i class="fas fa-moon dropdown-item-icon" id="dropdownThemeToggleIcon"></i>
+              <span id="dropdownThemeToggleText" data-i18n="common.darkMode">Dark Mode</span>
+            </button>
+            <button type="button" class="user-dropdown-item lang-switcher-btn" id="dropdownLangSwitcherBtn">
+              <i class="fas fa-language dropdown-item-icon"></i>
+              <span class="lang-switcher-text">العربية</span>
+            </button>
             <div class="user-dropdown-divider"></div>
             <button type="button" class="user-dropdown-item text-danger" id="signOutBtn">
               <i class="fas fa-arrow-right-from-bracket dropdown-item-icon"></i>
-              <span>Sign Out</span>
+              <span data-i18n="common.signOut">Sign Out</span>
             </button>
           </div>
         </div>
@@ -300,7 +347,7 @@
     <!-- Dedicated Tool Breadcrumb Bar (Visible when in dedicated view) -->
     <div class="dedicated-tool-bar" id="dedicatedToolBar" style="display:none;">
       <div class="breadcrumb-trail">
-        <a href="/?view=dashboard" class="breadcrumb-link" id="breadcrumbDashboardLink"><i class="fas fa-gauge-high"></i> Dashboard</a>
+        <a href="/?view=dashboard" class="breadcrumb-link" id="breadcrumbDashboardLink"><i class="fas fa-gauge-high"></i> <span data-i18n="nav.dashboard">Dashboard</span></a>
         <span class="breadcrumb-sep">/</span>
         <span class="breadcrumb-current" id="dedicatedToolTitle">Live Network Monitoring</span>
       </div>
@@ -1140,7 +1187,7 @@
                   <span class="ps-modal-badge" id="psModalPortBadge">Port 80 / TCP</span>
                   <h3 class="ps-modal-title" id="psModalTitle">Service & Exposure Details</h3>
                 </div>
-                <button type="button" class="ps-modal-close" id="psModalCloseBtn" aria-label="Close details">
+                <button type="button" class="ps-modal-close" id="psModalCloseBtn" data-i18n-aria="common.close" aria-label="Close details">
                   <i class="fas fa-xmark"></i>
                 </button>
               </div>
@@ -1152,7 +1199,7 @@
                   <i class="fas fa-circle-info"></i>
                   Service detection reflects network accessibility. An open port does not constitute a confirmed vulnerability.
                 </span>
-                <button type="button" class="ps-btn-secondary" id="psModalFooterCloseBtn">Close</button>
+                <button type="button" class="ps-btn-secondary" id="psModalFooterCloseBtn" data-i18n="common.close">Close</button>
               </div>
             </div>
           </div>
@@ -1189,11 +1236,11 @@
 
                 <div class="nd-landing-stats">
                   <div class="nd-landing-stat">
-                    <span class="stat-num">/24</span>
+                    <span class="stat-num mono-ltr">/24</span>
                     <span class="stat-lbl">Full Subnet Scan</span>
                   </div>
                   <div class="nd-landing-stat">
-                    <span class="stat-num">&lt; 3.0s</span>
+                    <span class="stat-num mono-ltr">&lt; 3.0s</span>
                     <span class="stat-lbl">Concurrent Sweep</span>
                   </div>
                   <div class="nd-landing-stat">
@@ -1661,7 +1708,7 @@
           </div>
 
           <!-- Mind Map Container Card with Interactive Viewport -->
-          <div class="mindmap-wrapper-card" id="mindmapWrapper">
+          <div class="mindmap-wrapper-card" id="mindmapWrapper" dir="ltr" data-i18n-ignore>
             <!-- Mind Map Top Toolbar -->
             <div class="mindmap-toolbar">
               <div class="mindmap-toolbar-left">
@@ -1977,7 +2024,7 @@
             </div>
             <div class="guarantee-item">
               <i class="fas fa-shield-check"></i>
-              <span>Zero telemetry telemetry throttles on all active tiers</span>
+              <span>Zero telemetry throttles on all active tiers</span>
             </div>
             <div class="guarantee-item">
               <i class="fas fa-user-shield"></i>
@@ -3500,7 +3547,7 @@
 
                   <div class="management-form-row">
                     <div class="management-form-group">
-                      <label for="fpCreatePlanPrice" class="management-label">Price (USD) <span class="required-star">*</span></label>
+                      <label for="fpCreatePlanPrice" class="management-label">Price (EGP) <span class="required-star">*</span></label>
                       <input type="number" id="fpCreatePlanPrice" class="management-input" step="0.01" min="0" placeholder="0.00" required />
                       <div class="management-help-text">Set 0.00 for complimentary/community access</div>
                     </div>
@@ -3717,7 +3764,7 @@
 
                   <div class="management-form-row">
                     <div class="management-form-group">
-                      <label for="fpEditPlanPrice" class="management-label">Price (USD) <span class="required-star">*</span></label>
+                      <label for="fpEditPlanPrice" class="management-label">Price (EGP) <span class="required-star">*</span></label>
                       <input type="number" id="fpEditPlanPrice" class="management-input" step="0.01" min="0" required />
                     </div>
                     <div class="management-form-group">
@@ -4470,6 +4517,7 @@
               <div class="auth-form-group">
                 <label for="planFormCurrency" class="auth-label">Currency <span class="required-star">*</span></label>
                 <select id="planFormCurrency" class="auth-input">
+                  <option value="EGP">EGP (ج.م)</option>
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
                   <option value="GBP">GBP (£)</option>
